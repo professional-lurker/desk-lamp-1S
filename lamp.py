@@ -444,6 +444,21 @@ def gui():
             raise xiaomi.XiaomiError("away")
         return extras.send("miIO.info")
 
+    def glance():
+        """Mode and timer come over Xiaomi's protocol, which can be silent while the lamp itself works fine."""
+        if route.is_away():
+            raise xiaomi.XiaomiError("away")
+        seen = extras.glance()
+        if not noted.is_set() and not private.there:
+            try:
+                private.note(ask_lamp())
+                noted.set()
+            except Exception:
+                pass
+        return {"aside": seen}
+
+    aside = xiaomi.Aside(glance, changes.put)
+
     def switching(action, *args):
         """What stops a switch can be a question for the user instead of an error."""
         def run():
@@ -462,18 +477,14 @@ def gui():
                 return {"unpaired": True}
             state = either(lamp.status, lambda: {**extras.status(), "via": "cloud"})
             private.heard("error" not in state)
-            if extras.ready and not noted.is_set() and not private.there and "error" not in state and "via" not in state:
-                if "error" not in extra(lambda: private.note(ask_lamp())):
-                    noted.set()
             if private.there and "error" not in state and "via" not in state:
                 state["private"] = True
             if extras.ready and "error" not in state and "via" not in state:
-                glance = extra(extras.glance)
-                if "error" not in glance:
-                    state.update(glance)
+                aside.start()
             return state
 
         def set(self, values):
+            aside.outdated()
             if values.pop("stop", False):
                 extra(extras.stop)
             direct = {("mired" if k == "kelvin" else k): 1_000_000 / v if k == "kelvin" else v for k, v in values.items()}
@@ -517,15 +528,19 @@ def gui():
             return switching(private.automatic, on is True, str(password))
 
         def mode(self, name):
+            aside.outdated()
             return extra(extras.mode, name)
 
         def focus(self, work, rest):
+            aside.outdated()
             return extra(extras.focus, work, rest)
 
         def stop(self):
+            aside.outdated()
             return extra(extras.stop)
 
         def timer(self, minutes):
+            aside.outdated()
             return extra(extras.timer, minutes)
 
         def option(self, name, on):

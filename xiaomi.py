@@ -520,7 +520,7 @@ class Extras:
         self.send("set_scene", ["cf", 0, 0, focus_flow(work, rest, max(1, int(p["bright"])), int(p["ct"]))])
 
     def stop(self):
-        self.send("stop_cf")
+        self.send("stop_cf", timeout=.8)      # a power press waits for this
 
     def timer(self, minutes):
         minutes = max(0, min(120, int(minutes)))
@@ -569,3 +569,28 @@ class Extras:
             return int(vault.load(KEY_FILE)["did"])
         except (OSError, ValueError, KeyError):
             raise XiaomiError("The first time, do this on the same Wi-Fi as the lamp.") from None
+
+
+class Aside:
+    """Asks for something in the background, one at a time, so that nothing else has to wait for the answer."""
+
+    def __init__(self, ask, tell):
+        self.ask, self.tell, self.turn, self.running = ask, tell, 0, threading.Lock()
+
+    def outdated(self):
+        """Something was just changed: an answer already on its way may describe how it was before."""
+        self.turn += 1
+
+    def start(self):
+        if self.running.acquire(blocking=False):
+            threading.Thread(target=self._run, args=(self.turn,), daemon=True).start()
+
+    def _run(self, turn):
+        try:
+            answer = self.ask()
+            if turn == self.turn:
+                self.tell(answer)
+        except Exception:
+            pass      # asked again with the next status
+        finally:
+            self.running.release()

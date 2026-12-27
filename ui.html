@@ -772,7 +772,7 @@ function accept(v) {
 }
 const FLOWS = new Set(["twinkle", "candle", "flash", "focus"]);
 /* called from Python the moment the lamp reports a change, such as its knob being turned */
-window.lampChanged = v => { if ("moved" in v) { state.via = v.moved ? "cloud" : ""; state.linking = true; state.error = ""; again = refreshing; show(); refresh(); if ($("more").classList.contains("up")) load(); return; } if (!busy() && performance.now() - touched > 700) accept(v); };
+window.lampChanged = v => { if (v.aside) { if (!locked() && !state.via && !busy() && performance.now() - touched > 700) accept(v.aside); return; } if ("moved" in v) { state.via = v.moved ? "cloud" : ""; state.linking = true; state.error = ""; again = refreshing; show(); refresh(); if ($("more").classList.contains("up")) load(); return; } if (!busy() && performance.now() - touched > 700) accept(v); };
 
 function change(v) {
   if (locked()) return;
@@ -785,7 +785,7 @@ function change(v) {
   Object.assign(pending, v); show(); flush();
 }
 /* a lamp that hasn't answered for this long has probably gone, even if the connection doesn't know it yet */
-const overdue = () => setTimeout(() => { state.linking = true; show(); }, 3500);
+const overdue = (still = () => true) => setTimeout(() => { if (still()) { state.linking = true; show(); } }, 3500);
 async function flush() {          /* one request at a time; anything newer is merged into the next */
   if (sending || !Object.keys(pending).length) return;
   const v = pending; pending = {}; sending = true; const slow = overdue();
@@ -797,7 +797,7 @@ async function flush() {          /* one request at a time; anything newer is me
 let refreshing = false, again = false;      /* again: the answer on its way came over the old connection */
 async function refresh() {
   if (refreshing || busy()) return;
-  refreshing = true; const from = touched, slow = overdue();
+  refreshing = true; const from = touched, slow = overdue(() => from === touched);      /* a change that went through since proves the lamp is there */
   const r = await pywebview.api.status().catch(e => ({ error: String(e) }));
   refreshing = false; clearTimeout(slow);
   if (again) { again = false; return refresh(); }

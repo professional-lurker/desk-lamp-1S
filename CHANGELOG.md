@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.1
+
+- Fixed: the app could show "Connecting", lock its controls and miss presses while the lamp was connected. This happened when the lamp's Xiaomi side didn't answer. Power, brightness and temperature no longer wait for it.
+
 ## 1.0.0
 
 The first public version, for the Mi LED Desk Lamp 1S (MJTD01SYL) on 64-bit Windows 11.

@@ -5,6 +5,7 @@ import json
 import struct
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -117,6 +118,46 @@ class Xiaomi(unittest.TestCase):
 
     def test_sessions_are_not_forwarded(self):
         self.assertIsNone(xiaomi.NoRedirects().redirect_request(None, None, 302, "", {}, "https://evil.net"))
+
+
+class Aside(unittest.TestCase):
+    def wait(self, aside):
+        self.assertTrue(aside.running.acquire(timeout=2))
+        aside.running.release()
+
+    def test_nothing_waits_for_a_silent_answer(self):
+        release, asked, told = threading.Event(), [], []
+        aside = xiaomi.Aside(lambda: (asked.append(1), release.wait(5))[1], told.append)
+        began = time.monotonic()
+        for _ in range(5):
+            aside.start()
+        self.assertLess(time.monotonic() - began, .5)
+        release.set()
+        self.wait(aside)
+        self.assertEqual((len(asked), told), (1, [True]))      # one at a time, however often it's asked
+
+    def test_answers_from_before_a_change_are_dropped(self):
+        release, told = threading.Event(), []
+        aside = xiaomi.Aside(lambda: release.wait(5), told.append)
+        aside.start()
+        aside.outdated()
+        release.set()
+        self.wait(aside)
+        self.assertEqual(told, [])
+
+    def test_a_failure_does_not_stop_the_next_one(self):
+        told, answers = [], iter([xiaomi.XiaomiError("silent"), "answer"])
+
+        def ask():
+            a = next(answers)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        aside = xiaomi.Aside(ask, told.append)
+        for _ in range(2):
+            aside.start()
+            self.wait(aside)
+        self.assertEqual(told, ["answer"])
 
 
 class Wifi(unittest.TestCase):
