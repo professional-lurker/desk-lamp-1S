@@ -1,0 +1,17 @@
+venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+# Attach the exe to a GitHub release instead
+*.exe
+# Saved keys and pairings live in %USERPROFILE%\.desk-lamp. These lines catch stray copies.
+.desk-lamp/
+pairing*.json
+codes*.json
+xiaomi*.json
+modes*.json
+*.bin
+*.part
+*.blend1

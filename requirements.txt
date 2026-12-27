@@ -1,0 +1,91 @@
+# Exact versions with checksums, made for 64-bit Windows and Python 3.12. setup.cmd installs them.
+# orjson, which aiohomekit lists, is left out on purpose: see _plain_json in lamp.py.
+aiocoap==0.4.18 \
+    --hash=sha256:e07847c516ab4b5b90a92cd436ffe43b8b11198b14246a690d7e7b3ec0cd49c6
+aiohappyeyeballs==2.7.1 \
+    --hash=sha256:9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472
+aiohomekit==4.0.1 \
+    --hash=sha256:ea517f27d6c6034ad6259a0bf87505f2b68c9a0aebd4067ac4bd7913b7026266
+altgraph==0.17.5 \
+    --hash=sha256:f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597
+async_interrupt==1.2.2 \
+    --hash=sha256:0a8deb884acfb5fe55188a693ae8a4381bbbd2cb6e670dac83869489513eec2c
+bleak==3.1.0 \
+    --hash=sha256:3cb08e03039f6e477c276252540416b287d4e3de63a86732780ff93a2f6e73ef
+bleak-retry-connector==4.7.1 \
+    --hash=sha256:75b4cb3f69955123121d860348d2c43da638a0f3211f2cb6197d717edbd6f47f
+bottle==0.13.5 \
+    --hash=sha256:34b4b21ca35a387d7870a5d05550620eb4eedc19210b8746040f809358f7ffa8
+cffi==2.1.1 \
+    --hash=sha256:1aa5645c30469b09530c4ebca77ebf8f17618293c58f8549cb1a543a50236e7d \
+    --hash=sha256:3222ba5d678f80a030e6afbcc33dc1ae5cb45facabb61cee2c7016b8432fde48 \
+    --hash=sha256:42f6930c31dc7f50732c9ae793c2786c7b6b044195967bbdde40bb9be81c4cc0 \
+    --hash=sha256:616f097f2fe415bc92a247f02e11f634e1f9e9a83d327e3c915c15089c87869e \
+    --hash=sha256:a48d62ab9d6f4f98c983223a547af44be6ca3691074c31cecced6facd3ba2dc1 \
+    --hash=sha256:d9c275eaacd24aa73f94ffd6de08fc3f932424d8b6c376f4bed7cde376fe7bc3 \
+    --hash=sha256:e6e8cff14d6fb0be70a09c0bdc58096f501952d04624ebf867e0e56da2df8960 \
+    --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
+chacha20poly1305-reuseable==0.13.2 \
+    --hash=sha256:c7dba7c3604a9fa51bcfef9e4bfdaa3bfaadd88b6c5436a27be1c7e9c4081048
+clr_loader==0.3.1 \
+    --hash=sha256:cbad189de20d202a7d621956b0fc38049e13c9bf7ca2923441eff725cd121aa1
+cryptography==51.0.1 \
+    --hash=sha256:0cef2293d42372bff229bf460f4f54901f57bc5cfdd3ad22db5eae905e28fd1b \
+    --hash=sha256:4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854 \
+    --hash=sha256:68713d40dab5766a3549bd8b1d07e9aa0ba268c149cf72e2e6f074f095dc6104 \
+    --hash=sha256:8d0835ab911560fe3f05a7788962702100bdc7a0673448f9079fe1daf5218a80 \
+    --hash=sha256:f2fba05f966c2b3e7f04b7978ffaf79c6c857d1535b8345968bd81958ff3f89b
+ifaddr==0.2.0 \
+    --hash=sha256:085e0305cfe6f16ab12d72e2024030f5d52674afad6911bb1eee207177b8a748
+packaging==26.4 \
+    --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+pefile==2024.8.26 \
+    --hash=sha256:76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f
+pycparser==3.12 \
+    --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+pyinstaller==6.22.3 \
+    --hash=sha256:500bd58c7bf7e584a8435adccbd763a0b918d5c12b08d74ff50fd79b2915458b
+pyinstaller-hooks-contrib==2026.11 \
+    --hash=sha256:20709535dc4e30d19b1767097ce622f40e12c3112b88d084a1289d01f1183f1b
+pythonnet==3.2.1 \
+    --hash=sha256:dd5668b74b0c903d9a24e1ba86f728fc490f8e919d56b3c24bf06739b9ee2b7f
+pywebview==6.2.1 \
+    --hash=sha256:9d07275f53894ab4d5e2e0e996227193e7187dec276d9b624dccbce029216b46
+pywin32-ctypes==0.2.3 \
+    --hash=sha256:8a1513379d709975552d202d942d9837758905c8d01eb82b8bcc30918929e7b8
+setuptools==84.2.1 \
+    --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+typing_extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+winrt-runtime==4.2.1 \
+    --hash=sha256:63c1105fd84c96e5db9757364333645d4f5cfe56907d40538a1bb3b19394c32c \
+    --hash=sha256:85ba6203ac77d553af16d2f1b49291c68455d0f82368398062773dc32dcebceb \
+    --hash=sha256:8f85ca1f370477581c0084239d8a0d62c3ce36015a05a40c0c125846141f0124 \
+    --hash=sha256:a098bbf9aa226427213cb65c2271a7973ea6e630acba191cbda5ade48be74caa \
+    --hash=sha256:a74e160e7d6dce4f526fd8f8e9b1caef89c4bbd85635c86380900f09c604a701 \
+    --hash=sha256:c2546d082c071cbf5d8eac6faf2189a4124b84b8d03efe5b2355aeb0eeaa5fca \
+    --hash=sha256:c4c82b8aace86435f833059d583679e5dfb55260328609ddb8a8ba26bd79036c
+winrt-Windows.Devices.Bluetooth==4!10.0.28000.3231 \
+    --hash=sha256:3903dd91d28b4ff4de68096d9ed32731eb03a653adb6dfef3e174459fcc0b65d
+winrt-Windows.Devices.Bluetooth.Advertisement==4!10.0.28000.3231 \
+    --hash=sha256:33f04a877af2483a0a1962fba580454360975d640d0126dcc70fe17dd9a0f7c1
+winrt-Windows.Devices.Bluetooth.GenericAttributeProfile==4!10.0.28000.3231 \
+    --hash=sha256:87afd9f1ef6d6b63fc963d8c77cc92e17a7e91140f91be48b176c8266818deb1
+winrt-Windows.Devices.Enumeration==4!10.0.28000.3231 \
+    --hash=sha256:f64dcec9575b5607b3b36ed99298493ef60b8b276c24c0a764c6a4eb76333858
+winrt-Windows.Devices.Radios==4!10.0.28000.3231 \
+    --hash=sha256:012eb523b26530a54b29e105404834dfdae7c85ca0010da3a1e9e6cfd4a98daa
+winrt-Windows.Foundation==4!10.0.28000.3231 \
+    --hash=sha256:6ea26d3eba0a2ca7652f7aabb86d4d6887506a5ea2daad9c5784ee0359d4097d
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231 \
+    --hash=sha256:a4bf6ec4f714c7feb00edb2bb3bd04231828eb81ae7a21ae50c19e3ad703f5a7
+winrt-Windows.Storage.Streams==4!10.0.28000.3231 \
+    --hash=sha256:b6ac387a83520ee3c4f27ee728612c108751fcbeaa1af7cddc75e786ec8fe7c3
+zeroconf==0.154.1 \
+    --hash=sha256:43e50e928db669df37b2da8971ec0705a82a43aea74f1233058a4ec9ad9690ef \
+    --hash=sha256:6f5a51abae77f5ebcc9f2ad63001cb51f18f5ba86822ee6905ce17318d8969a2 \
+    --hash=sha256:70d9bba8d5159ab6e063240aa444ab4240964daeb62851c71ee8c521023e775a \
+    --hash=sha256:a64afa0a2d013a1a356c823344af3c4d713b9a1f8d27a93d1b7d4c7c5460cc39 \
+    --hash=sha256:caa5468c0ba1b3841efe70ef62a0ef37a8dff9400b7a74d210d021afd031e881 \
+    --hash=sha256:d3af6b50fb4e9878b4f88f367ba06013904734262763ce4b6183b8defa067a8d \
+    --hash=sha256:dad74bbd87dc51047095728e4ffbcc3b018c5f1fbb54808358607b76d66d530a

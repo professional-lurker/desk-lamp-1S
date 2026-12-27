@@ -1,0 +1,6 @@
+# Exact versions with checksums, made for 64-bit Windows and Python 3.12. setup.cmd installs them.
+# Published only as source code, so setup.cmd builds it with the setuptools pinned in requirements.txt.
+chacha20poly1305==0.0.3 \
+    --hash=sha256:f2f005c7cf4638ffa4ff06c02c78748068b642916795c6d16c7cc5e355e70edf
+proxy_tools==0.1.0 \
+    --hash=sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010

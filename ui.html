@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Only this file's own script runs, and the page can't contact anything. __NONCE__ is replaced at every start.
+     unsafe-eval is for pywebview, which passes the lamp's changes in with eval. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Lamp</title>
+<style>
+  @property --ink { syntax: "<color>"; inherits: true; initial-value: #fff; }
+  @property --away { syntax: "<color>"; inherits: true; initial-value: #000; }
+  @property --onwall { syntax: "<color>"; inherits: true; initial-value: #fff; }
+  :root { --ink: #fff; --away: #000; --paper: #0b0d14; --warm: #ffb066; --cool: #dfe9ff; --quiet: color-mix(in srgb, var(--ink) var(--soften, 100%), transparent); --ease: var(--spring, cubic-bezier(.2, .8, .2, 1)); transition: --ink .2s, --away .2s, --onwall .2s;   /* nothing else may ease a colour made from these, or it trails behind */ }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.4;
+    user-select: none; cursor: default;
+  }
+  canvas, svg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #light { opacity: 0; transition: opacity .5s; }
+  [hidden] { display: none !important; }
+
+  /* a wide window: the lamp on the left, controls in a column on the right. The same test is in layout() */
+  @media (min-width: 700px) and (min-aspect-ratio: 23/20) {
+    body main { top: 0; left: auto; width: var(--side); max-width: none; margin: 0; padding: 78px 44px 26px 34px; display: flex; flex-direction: column; justify-content: safe center; }
+    body main > * { flex: none; }
+    body #open { left: calc(100% - var(--side) + 30px); top: 20px; --onwall: var(--ink); }
+    body #more { left: auto; width: var(--side); padding: 0 44px 72px 34px; box-shadow: 0 0 60px rgb(0 0 0 / .35); }
+    body #more > div { max-width: none; }
+    body #note { left: calc(100% - var(--side) / 2); max-width: calc(var(--side) - 40px) !important; }
+  }
+  @media (min-width: 700px) and (min-aspect-ratio: 23/20) and (min-height: 660px) { body .control { margin-top: 17px; } body .row { margin-bottom: 6px; } body .ends { margin-top: 5px; } body #controls h1 { font-size: 40px; } body #controls h1.long { font-size: 30px; } }
+  @media (min-width: 700px) and (min-aspect-ratio: 23/20) and (min-height: 780px) {
+    body #controls h1 { font-size: 52px; } body #controls h1.long { font-size: 38px; }
+    body .control { margin-top: 28px; } body .slider { height: 52px; } body .thumb { top: 11px; height: 30px; } body #shelf { margin-top: 26px; }
+    body .mode { height: 72px; } body .mode i { height: 38px; } body .mode span { line-height: 27px; }
+  }
+  main {
+    position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto;
+    width: 100%; max-width: 520px; padding: 0 28px 24px;
+  }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  h1 {
+    margin: 0; font: 640 40px/1.04 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.028em;
+    overflow-wrap: anywhere; text-wrap: balance; unicode-bidi: isolate;
+  }
+  h1.long { font-size: 30px; }
+  .head > div { min-width: 0; }
+  .sub { margin: 5px 0 0; min-height: 20px; font-size: 14px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+
+  .state { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; margin-top: 7px; } .state .sub { margin: 0; }
+  #link { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px 0 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 11%, transparent); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; transition: transform .45s var(--ease); }
+  #link:hover, #link[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 20%, transparent); } #link:active { transform: scale(.95); }
+  #link .more { display: block; width: 10px; transition: transform .45s var(--ease); } #link[aria-expanded="true"] .more { transform: rotate(180deg); }
+  #routes { position: absolute; top: calc(100% + 6px); left: 0; width: 236px; padding: 5px; border-radius: 14px; background: var(--ink); color: var(--away); box-shadow: 0 10px 30px rgb(0 0 0 / .3); transform-origin: 60px 0; animation: drop .4s var(--ease); }
+  #routes[hidden] { display: none; }
+  #routes button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  #routes button:hover, #routes button:focus-visible { background: color-mix(in srgb, var(--away) 14%, transparent); outline: none; }
+  #routes button[aria-checked="true"] { background: color-mix(in srgb, var(--away) 20%, transparent); font-weight: 600; }
+  #routes svg { position: static; flex: none; width: 20px; height: 16px; } #routes small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; }
+  @keyframes drop { from { opacity: 0; transform: scale(.9) translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { #routes { animation: none; } }
+  #link[hidden] { display: none; }
+  #link svg { position: static; display: none; width: 16px; height: 13px; }
+  #link[data-to="direct"] .a, #link[data-to="cloud"] .b, #link[data-to="none"] .c { display: block; }
+  #open {   /* a tile like the modes', showing this page's two sliders; on the wall, so it takes its colour from there */
+    position: fixed; top: 16px; left: 22px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 15px; cursor: pointer; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--onwall) 15%, transparent); color: var(--onwall); transition: transform .5s var(--ease);
+  }
+  #open:hover { background: color-mix(in srgb, var(--onwall) 26%, transparent); }
+  #open:active { transform: scale(.9); transition-duration: .1s; }
+  #open svg { position: static; width: 26px; height: 26px; }
+  #open circle { transition: transform .55s var(--ease); }
+  #open:hover .a, #open:focus-visible .a { transform: translateX(-9px); } #open:hover .b, #open:focus-visible .b { transform: translateX(9px); }
+
+  /* power: the knob on the lamp's base. Press it to switch, turn it with the wheel; the ring shows the brightness */
+  .power {
+    position: relative; flex: none; width: 92px; height: 92px; margin: -4px -8px -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: #1a1410;
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .power svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .power .ring { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+  .power .dots { fill: none; stroke: var(--ink); stroke-width: 2.500; stroke-linecap: round; opacity: .38; }
+  .knob {
+    position: relative; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 34% 24%, #fff, #ece8e3 48%, #cfc9c2); box-shadow: 0 5px 12px rgb(0 0 0 / .38), inset 0 -2px 3px rgb(0 0 0 / .16), inset 0 1.5px 1px #fff;
+    transition: transform .55s var(--ease), filter .4s;
+  }
+  .power[aria-pressed="false"] .knob { filter: brightness(.62); }
+  .power:hover .knob { transform: scale(1.04); }
+  .power:active .knob { transform: scale(.9); transition-duration: .1s; }
+  .knob::before {   /* light spilling out from under the knob while the lamp is on */
+    content: ""; position: absolute; z-index: -1; inset: -9px; border-radius: 50%; background: radial-gradient(circle, var(--glow) 55%, transparent 72%);
+    opacity: 0; transform: scale(.6); transition: opacity .45s, transform .7s var(--ease);
+  }
+  .power[aria-pressed="true"] .knob::before { opacity: .9; transform: none; }
+  .knob svg { overflow: visible; }
+  .knob path { fill: none; stroke: currentColor; stroke-width: 5.500; stroke-linecap: round; transition: transform .8s var(--ease); transform-origin: 31px 31px; }
+  .power[aria-pressed="false"] .knob .turn { transform: rotate(-360deg); }
+
+  #controls .power, #controls .control, #library { transition: opacity .4s, filter .4s; }
+  .locked .power, .locked .control, .locked #library { opacity: .38 !important; filter: saturate(.25); cursor: default; }
+
+  .wave { position: absolute; inset: 14px; border-radius: 50%; border: 3px solid var(--ink); opacity: 0; pointer-events: none; }
+
+  .control { margin-top: 18px; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .row label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--quiet); }
+  .row label svg { position: static; width: 17px; height: 17px; overflow: visible; }
+  .row output { font: 620 19px/24px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .row output small { margin-left: 2px; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+  .ends { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12px; line-height: 16px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .slider { position: relative; height: 44px; border-radius: 15px; cursor: pointer; touch-action: none; }
+  .slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+  .track { isolation: isolate; position: absolute; inset: 0; border-radius: 15px; overflow: hidden; pointer-events: none; }
+  .track::before { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: var(--track, .16); transition: opacity .35s; }
+  #bright ~ .track::after {   /* the light still to come: strokes that get taller towards full */
+    content: ""; position: absolute; inset: 9px 14px; background: repeating-linear-gradient(90deg, var(--away) 0 3px, transparent 3px 11px); opacity: .34;
+    clip-path: polygon(0 88%, 100% 0, 100% 100%, 0 100%); }
+  .fill { position: absolute; z-index: 1; inset: 0; border-radius: 15px; background: linear-gradient(rgb(255 255 255 / .28), transparent 60%) var(--glow, #ffe6c6); }
+  .thumb {
+    position: absolute; top: 8px; left: 0; width: 6px; height: 28px;
+    pointer-events: none;
+  }
+  /* the mark grows on its own: scaling .thumb would also scale how far it has travelled */
+  .thumb::before { content: ""; position: absolute; inset: 0; border-radius: 3px; background: #1a1410; transition: transform .5s var(--ease); }
+  .slider:hover .thumb::before { transform: scale(1.15, 1.08); }
+  .slider.held .thumb::before { transform: scale(1.7, 1.2); }
+  #temp ~ .track { background: linear-gradient(90deg, var(--warm), #fff0dc 50%, var(--cool)); }
+  #temp ~ .track::before { display: none; }
+  .slider input:focus-visible ~ .track, .power:focus-visible, form :focus-visible {
+    outline: 2px solid var(--ink); outline-offset: 3px;
+  }
+
+  /* the bottom of the page: modes, or the form that names a new one */
+  #shelf { margin: 16px -6px 0; }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px; }
+  .bar h2 { margin: 0; font-size: 13px; font-weight: 400; color: var(--quiet); }
+  #maker .bar h2 { font-size: 19px; font-weight: 620; color: inherit; }
+  .bar .plain { height: 26px; padding: 0 11px; font-size: 12.5px; }
+  #modes {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-right: -12px; padding: 4px 6px; scrollbar-gutter: stable; overflow-y: auto; overscroll-behavior: contain; position: relative;
+    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 45%, transparent) transparent;
+  }
+  .mode {
+    position: relative; min-width: 0; height: 62px; padding: 5px 5px 0; border: 0; border-radius: 13px; background: color-mix(in srgb, var(--ink) 12%, transparent);
+    color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; text-align: center; cursor: pointer; z-index: 1; transition: transform .45s var(--ease);
+  }
+  .mode:hover { background: color-mix(in srgb, var(--ink) 21%, transparent); }
+  .mode:active { transform: scale(.93); transition-duration: .12s; }
+  .mode span { display: block; padding: 0 2px; line-height: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; }
+  .mode i { display: grid; place-items: center; height: 29px; border-radius: 9px; background-color: #1b1920; background-repeat: no-repeat; position: relative; }
+  .mode[aria-pressed="true"] { background: none; color: var(--paper); font-weight: 600; }
+  #pill {   /* the highlight: one shape that glides from mode to mode */
+    position: absolute; left: 0; top: 0; border-radius: 13px; background: var(--ink); opacity: 0; pointer-events: none;
+    transition: transform .55s var(--ease), opacity .25s;
+  }
+  .mode i { transition: filter .3s; } .mode:hover i { filter: brightness(1.2); }
+  .mode i.moves { background-size: 200% 100%; background-repeat: repeat-x; }
+  .mode:hover i.moves, .mode[aria-pressed="true"] i.moves { animation: drift 6s linear infinite; }
+  @keyframes drift { to { background-position: -200% 0; } }
+  .mode svg, #open svg { position: static; }
+  .mode svg { width: 16px; height: 16px; }
+  .mode.new i { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .mode .pencil { display: none; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: #fff; color: #17130f; }
+  .editing .mode.own .pencil { display: block; }
+  .editing .mode:not(.own) { opacity: .4; pointer-events: none; }
+  .mode.fresh { animation: pop .6s var(--ease); }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.6); } }
+
+  #maker { padding: 0 6px; }
+  #maker p { min-height: 0; margin: 2px 0 10px; max-width: none; }
+  #name {
+    display: block; width: 100%; height: 42px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 12px; background: transparent;
+    color: inherit; font: inherit; font-size: 15px; user-select: text;
+  }
+  #name::placeholder { color: inherit; opacity: .8; }
+  #maker .group { flex-wrap: nowrap; margin-top: 8px; padding-bottom: 4px; }
+  #maker .group .plain { height: 42px; } #maker .strong { flex: 1; }
+
+  .plain {
+    height: 38px; padding: 0 6px; border: 1.5px solid transparent; border-radius: 10px; cursor: pointer; position: relative;
+    background: transparent; color: var(--ink); font: inherit; font-size: 13px; transition: transform .45s var(--ease);
+  }
+  .plain::before {
+    content: ""; position: absolute; inset: -1.5px; border-radius: 10px; background: var(--ink); opacity: .12; transition: opacity .2s;
+  }
+  .plain:hover::before { opacity: .2; }
+  .plain:active { transform: scale(.97); }
+  button:focus-visible, #more :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* The page's own ground follows the lamp too, but sits further from the text colour than the desk does */
+  #more {
+    --sheet: color-mix(in srgb, var(--paper) 55%, var(--away)); --soft: color-mix(in srgb, var(--ink) 9%, var(--sheet));
+    position: fixed; inset: 0; overflow-y: auto; background: var(--sheet); padding: 0 28px 72px;
+    clip-path: circle(0 at 45px 39px); visibility: hidden; transition: clip-path .45s cubic-bezier(.4, 0, .2, 1), visibility 0s .45s;
+    scrollbar-color: color-mix(in srgb, var(--ink) 40%, var(--sheet)) var(--sheet); scrollbar-width: thin;
+  }
+  #more.up { clip-path: circle(150vmax at 45px 39px); visibility: visible; transition: clip-path .75s cubic-bezier(.3, 0, .2, 1), visibility 0s; }
+  #more > div { max-width: 464px; margin: 0 auto; }
+  #more header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 16px 0 12px; background: var(--sheet); }
+  #more header h1 { font-size: 34px; }
+  :where(#more) svg { position: static; width: auto; height: auto; }
+  #more h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  #more h3 { margin: 14px 0 6px; font-size: 13px; font-weight: 400; }
+  #more p { margin: 4px 0 12px; max-width: 60ch; }
+  #more section { padding: 24px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 22%, var(--sheet)); }
+  #more section:first-child { border-top: 0; padding-top: 12px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+  .top .plain { height: 32px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; min-height: 76px; padding: 6px 4px 7px;
+    border: 2px solid transparent; border-radius: 12px; background: var(--soft); color: inherit; font: inherit; font-size: 13px; line-height: 1.25;
+    text-align: center; cursor: pointer; position: relative; transition: transform .15s, background-color .2s;
+  }
+  .tile:hover { background: color-mix(in srgb, var(--ink) 16%, var(--sheet)); }
+  .tile:active { transform: scale(.97); }
+  .tile[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+  .tile[aria-pressed="true"]::after {   /* a tick, so the choice doesn't rest on the outline alone */
+    content: ""; position: absolute; top: -8px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--sheet);
+    background: var(--ink) linear-gradient(var(--sheet), var(--sheet)) no-repeat; background-size: 0 0;
+  }
+  .tile[aria-pressed="true"]::before {
+    content: ""; position: absolute; z-index: 1; top: -2px; right: 1px; width: 4px; height: 8px; border: solid var(--sheet); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .tile .room { width: 100%; }
+  .room { display: block; border-radius: 7px; }
+  .clock { width: 40px; margin: 3px 0 1px; }
+  .choice { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 10px 12px; text-align: left; min-height: 64px; }
+  .choice svg { flex: none; width: 26px; } .choice [data-room] { flex: none; }
+  .choice .room { width: 60px; }
+
+  .wait { display: flex; gap: 4px; height: 52px; margin: 0 0 12px; }
+  .wait div {
+    display: grid; align-content: center; min-width: 74px; padding: 0 12px; border-radius: 6px; color: #17130f; line-height: 1.25;
+    transition: flex-grow .3s cubic-bezier(.2, .8, .2, 1);
+  }
+  .wait div:first-child { border-radius: 12px 6px 6px 12px; background: #ffe9cd; } .wait div:last-child { border-radius: 6px 12px 12px 6px; background: #ffad66; }
+  .wait b { font-weight: 600; }
+  .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .steps label { display: block; margin-bottom: 4px; }
+  .step { display: flex; align-items: center; height: 44px; border-radius: 12px; background: var(--soft); }
+  .step button { flex: none; width: 42px; height: 44px; border: 0; border-radius: 12px; background: none; color: inherit; font: 400 22px/1 "Segoe UI", sans-serif; cursor: pointer; }
+  .step button:hover { background: color-mix(in srgb, var(--ink) 16%, var(--sheet)); }
+  .step input { flex: 1; min-width: 0; width: 0; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 17px; font-weight: 600; text-align: center; appearance: textfield; user-select: text; }
+  .step input::-webkit-inner-spin-button { display: none; }
+  .big { width: 100%; height: 44px; }
+
+  .press { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+  .press svg { flex: none; width: 58px; }
+  .press p { margin: 2px 0 0 !important; }
+  .press .tap { transform-box: fill-box; transform-origin: center; }
+  #more.up .tap { animation: tap 3.2s .5s 3 ease-out; } #more.up .tap.b { animation-delay: .75s; }
+  @keyframes tap { 0% { opacity: 0; transform: scale(.55); } 8% { opacity: 1; } 24%, 90% { opacity: 1; transform: none; } 100% { opacity: 1; } }
+
+  .net { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .net svg { flex: none; width: 44px; }
+  .net strong { display: block; font-size: 17px; overflow-wrap: anywhere; user-select: text; }
+  details { margin-top: 10px; border-radius: 12px; background: var(--soft); }
+  summary { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; border-radius: 12px; cursor: pointer; list-style: none; }
+  summary::after { content: ""; width: 8px; height: 8px; margin-right: 3px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+  details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+  details > div { padding: 2px 14px 14px; }
+  .hint { font-weight: 600; }
+  #nets { margin: 4px -8px 0; }
+  .pick {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 10px; border: 2px solid transparent; border-radius: 10px;
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .pick:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+  .pick[aria-expanded="true"] { border-color: var(--ink); font-weight: 600; }
+  .pick:disabled { cursor: default; }
+  .pick:disabled svg { opacity: .45; }
+  .pick svg { flex: none; width: 22px; }
+  .pick .lock { width: 14px; }
+  .pick span { unicode-bidi: isolate; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .pick small { display: block; font-size: 13px; font-weight: 400; }
+  #join { margin: 10px 8px 14px; }
+  #join p { min-height: 0; margin: 0 0 12px; }
+  #soloKey { margin: 4px 0 8px; } #soloKey p { min-height: 0; margin: 0 0 8px; } #solo .line { margin-top: 8px; } #soloAsk { margin: 4px 0 12px; }
+  #join label { margin-bottom: 4px; }
+  .peek { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  #more .peek .wide { flex: 1; min-width: 0; margin: 0; }
+  .peek .plain { flex: none; width: 68px; height: 40px; }
+
+  #note {   /* floats, so the answer to a click is visible wherever the page is scrolled */
+    position: fixed; z-index: 3; left: 50%; bottom: 16px; width: max-content; max-width: min(464px, calc(100% - 40px)) !important; margin: 0 !important; padding: 10px 16px;
+    border-radius: 12px; background: var(--ink); color: var(--sheet); font-weight: 600; pointer-events: none; transform: translateX(-50%); transition: opacity .2s;
+  }
+  #note:empty { opacity: 0; }
+  .plain { padding: 0 16px; font-size: 14px; }
+  .strong { background: var(--ink); color: var(--sheet, var(--paper)); font-weight: 600; }
+  .strong::before { display: none; }
+  .plain:disabled { opacity: .5; cursor: default; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
+  .line small { display: block; font-size: 13px; }
+  .plain[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .switch { appearance: none; flex: none; width: 46px; height: 26px; margin: 0; border-radius: 13px; border: 1.5px solid var(--ink); position: relative; cursor: pointer; transition: background-color .2s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); transition: transform .25s, background-color .2s; }
+  .switch:checked { background: var(--ink); }
+  .switch:checked::after { transform: translateX(20px); background: var(--sheet); }
+  #more .wide { height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--ink); background: transparent; color: inherit; font: inherit; user-select: text; }
+  #more .wide { display: block; width: 100%; margin: 4px 0 12px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 0; }
+  dd { margin: 0; text-align: right; user-select: text; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .route { display: flex; align-items: center; margin: 14px 0 12px; font-size: 13px; text-align: center; }
+  .route > div { flex: none; width: 74px; } .route svg { display: block; margin: 0 auto 4px; }
+  .route i { flex: 1; height: 2px; margin-bottom: 20px; border-radius: 1px; background: currentColor; }
+  #hop { opacity: .4; transition: opacity .4s; } .away #hop { opacity: 1; }
+  .straight #hop { width: auto; margin-bottom: 20px; padding: 0 10px; opacity: 1; } .straight #hop svg { display: none; }
+  .route i { background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 12px); background-size: 12px 2px; }
+  .on.up #far .route i, .up #solo.live .route i { animation: travel .9s linear infinite; }
+  #soloHop { flex: none; margin-bottom: 20px; padding: 0 10px; }
+  @keyframes travel { to { background-position: 12px 0; } }
+  @media (prefers-reduced-motion: reduce) { .on.up #far .route i, .up #solo.live .route i { animation: none; } }
+  #qr, #farQr { display: block; width: 220px; height: 220px; margin: 4px 0 12px; padding: 10px; border-radius: 14px; background: #fff; }
+
+  form h1 { font-size: 34px; }
+  form p { margin: 8px 0 18px; min-height: 60px; max-width: 44ch; }
+  form label { display: block; margin-bottom: 8px; }
+  form select {
+    width: 100%; height: 40px; margin-bottom: 16px; padding: 0 12px; border-radius: 12px;
+    border: 1.5px solid var(--ink); background: var(--paper); color: inherit; font: inherit;
+  }
+  /* laid out like the sticker under the lamp: house icon, then two rows of four digits */
+  .sticker {
+    position: relative; display: flex; align-items: center; justify-content: center; gap: 20px;
+    padding: 18px; border-radius: 16px; background: #f4efe6; color: #17130f; transition: opacity .3s;
+  }
+  .sticker svg { position: static; flex: none; width: 64px; height: 64px; }
+  .digits { display: grid; grid-template-columns: repeat(4, 40px); gap: 8px; }
+  .digits span {
+    height: 48px; border-radius: 8px; background: #ddd5c8; display: grid; place-items: center;
+    font: 400 26px/1 Consolas, monospace; transition: box-shadow .15s, background-color .2s;
+  }
+  .digits .filled { background: #fff; }
+  .sticker:focus-within .next { box-shadow: 0 0 0 2.5px #17130f; }
+  .sticker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: text; font-size: 16px; }
+  #go {
+    width: 100%; height: 48px; margin-top: 14px; border: 0; border-radius: 12px; cursor: pointer;
+    background: var(--ink); color: var(--paper); font: inherit; font-size: 16px; font-weight: 600;
+  }
+  .working { opacity: .55; }
+  #controls > * { animation: rise .8s var(--ease) backwards; }
+  #controls > :nth-child(2) { animation-delay: .05s; } #controls > :nth-child(3) { animation-delay: .1s; } #controls > :nth-child(4) { animation-delay: .15s; } #controls > :nth-child(5) { animation-delay: .2s; }
+  @keyframes rise { 0% { opacity: 0; transform: translateY(26px); } }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+  @media (max-height: 740px) {
+    h1 { font-size: 32px; } h1.long { font-size: 24px; } .row { margin-bottom: 3px; } .ends { margin-top: 3px; } .power { width: 76px; height: 76px; } .knob { width: 51px; height: 51px; } .control { margin-top: 8px; } .slider { height: 40px; } .thumb { top: 6px; } #shelf { margin-top: 8px; } main { padding-bottom: 12px; }
+    .sub { margin-top: 2px; }
+  }
+  @media (max-width: 410px) { .mode { padding: 5px 4px 0; font-size: 11.5px; letter-spacing: -.015em; } .mode span { margin: 0 -2px; padding: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="light" aria-hidden="true"></canvas>
+
+<main>
+  <section id="controls">
+    <button id="open" aria-label="More settings" title="More settings"><svg viewBox="0 0 26 26" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 8h20M3 18h20" opacity=".5"/><circle class="a" cx="17.500" cy="8" r="3.400"/><circle class="b" cx="8.500" cy="18" r="3.400"/></svg></button>
+    <div class="head">
+      <div><h1 id="title">Lamp</h1><div class="state"><p class="sub" id="sub" role="status">Connecting</p><button type="button" id="link" title="Choose how to connect" aria-haspopup="true" aria-expanded="false" data-to="none"><svg class="a" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" aria-hidden="true"><path d="M2 6a11.500 11.500 0 0 1 16 0M5.200 9.300a7 7 0 0 1 9.600 0"/><circle cx="10" cy="13" r="1.400" fill="currentColor" stroke="none"/></svg><svg class="b" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 14a4 4 0 0 1-.4-8A5.600 5.600 0 0 1 15.700 5.600 4.300 4.300 0 0 1 15.300 14z"/></svg><svg class="c" viewBox="0 0 20 16" fill="currentColor" aria-hidden="true"><circle cx="4" cy="8" r="1.700"/><circle cx="10" cy="8" r="1.700"/><circle cx="16" cy="8" r="1.700"/></svg><span id="linkText">Connecting</span><svg class="more" viewBox="0 0 10 13" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l3 3 3-3"/></svg></button><div id="routes" role="radiogroup" aria-label="How to connect" hidden><button type="button" role="radio" value="auto" aria-checked="true"><svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h13l-3-3M18 11H5l3 3"/></svg><span>Automatic<small>Switches by itself</small></span></button><button type="button" role="radio" value="direct" aria-checked="false"><svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" aria-hidden="true"><path d="M2 6a11.500 11.500 0 0 1 16 0M5.200 9.300a7 7 0 0 1 9.600 0"/><circle cx="10" cy="13" r="1.400" fill="currentColor" stroke="none"/></svg><span>Direct only<small>On the lamp's own Wi-Fi</small></span></button><button type="button" role="radio" value="cloud" aria-checked="false"><svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 14a4 4 0 0 1-.4-8A5.600 5.600 0 0 1 15.700 5.600 4.300 4.300 0 0 1 15.300 14z"/></svg><span>Xiaomi only<small>On any Wi-Fi, needs internet</small></span></button></div></div></div>
+      <button class="power" id="power" aria-label="Light" aria-pressed="false" title="Press to switch, scroll to dim">
+        <span class="wave"></span>
+        <svg viewBox="0 0 92 92" aria-hidden="true"><path class="dots" id="dots"/><path class="ring" id="ring" pathLength="100"/></svg>
+        <span class="knob"><svg viewBox="0 0 62 62" aria-hidden="true"><path d="M31 17v13"/><path class="turn" d="M22.500 23.500a12 12 0 1 0 17 0"/></svg></span>
+      </button>
+    </div>
+    <div class="control">
+      <div class="row"><label for="bright"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.600" fill="currentColor" stroke="none"/><path id="rays"/></svg>Brightness</label><output id="brightNow" for="bright"></output></div>
+      <div class="slider">
+        <input id="bright" type="range" min="1" max="100" step="1" value="50">
+        <div class="track"><div class="fill"></div></div><div class="thumb"></div>
+      </div>
+      <div class="ends"><span>1%</span><span>100%</span></div>
+    </div>
+    <div class="control">
+      <div class="row"><label for="temp"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2.400"/><g id="tilt"><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></g></svg>Temperature</label><output id="tempNow" for="temp"></output></div>
+      <div class="slider">
+        <input id="temp" type="range" min="2600" max="5000" step="50" value="3800">
+        <div class="track"></div><div class="thumb"></div>
+      </div>
+      <div class="ends"><span>Warm, 2,600 K</span><span>Cool, 5,000 K</span></div>
+    </div>
+    <div id="shelf">
+      <div id="library">
+        <div class="bar"><h2>Modes</h2><button class="plain" id="edit" aria-pressed="false" hidden>Edit</button></div>
+        <div id="modes" role="group" aria-label="Modes"></div>
+      </div>
+      <form id="maker" hidden autocomplete="off">
+        <div class="bar" style="padding:0"><h2 id="makerTitle">New mode</h2></div>
+        <p id="makerText" role="status"></p>
+        <input id="name" maxlength="20" spellcheck="false" autocomplete="off" aria-label="Mode name" placeholder="Name, such as Movie night">
+        <div class="group"><button type="button" class="plain" id="cancel">Cancel</button><button type="button" class="plain" id="remove" hidden>Delete</button><button class="plain strong" id="keep">Save mode</button></div>
+      </form>
+    </div>
+  </section>
+  <form id="pair" hidden>
+    <h1 id="pairTitle">Looking for your lamp</h1>
+    <p id="pairText" role="status"></p>
+    <div id="choice" hidden>
+      <label for="which">Lamp, by the last 4 characters of the MAC on its label</label>
+      <select id="which"></select>
+    </div>
+    <div class="sticker" id="sticker">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true"><path d="M6 29 32 8l26 21M12 25v31h40V25"/><path d="M22 32v14h20V32L32 24z"/><circle cx="32" cy="37" r="2" fill="currentColor"/></svg>
+      <div class="digits" id="digits" aria-hidden="true"></div>
+      <input id="code" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="8-digit code from the sticker under the lamp">
+    </div>
+    <button id="go" hidden>Pair</button>
+  </form>
+</main>
+
+<section id="more" aria-label="More lamp settings"><div>
+  <header><h1>More</h1><button class="plain" id="close">Close</button></header>
+  <p id="note" role="status"></p>
+
+  <div id="signin" hidden>
+    <h2 style="margin-top:12px">Connect your Xiaomi account</h2>
+    <p>Modes, timers and Wi-Fi settings need a key that only your Xiaomi account can give. You do this once, on Xiaomi's own page.</p>
+    <img id="qr" alt="Xiaomi sign-in QR code" hidden>
+    <div class="group"><button class="plain strong" id="begin">Show QR code</button>
+    <button class="plain" id="browser" hidden>Use a browser instead</button></div>
+  </div>
+
+  <div id="settings" hidden>
+    <section>
+      <div class="top"><h2 id="timerTitle">Turn off after</h2><button class="plain" id="cancelTimer" hidden>Cancel timer</button></div>
+      <div class="tiles" id="timers" style="margin-top:8px"></div>
+    </section>
+
+    <section>
+      <h2>Focus mode</h2>
+      <p>Steady light to work, then a slow, warm glow to rest. It repeats until you stop it, even with this app closed.</p>
+      <div class="wait" aria-hidden="true"><div id="workBar"><b>Work</b><span></span></div><div id="restBar"><b>Rest</b><span></span></div></div>
+      <div class="steps">
+        <div><label for="work">Work, minutes</label><div class="step"><button data-for="work" data-by="-5" aria-label="Less work time">&minus;</button><input id="work" type="number" min="1" max="180" value="45"><button data-for="work" data-by="5" aria-label="More work time">+</button></div></div>
+        <div><label for="rest">Rest, minutes</label><div class="step"><button data-for="rest" data-by="-5" aria-label="Less rest time">&minus;</button><input id="rest" type="number" min="1" max="60" value="10"><button data-for="rest" data-by="5" aria-label="More rest time">+</button></div></div>
+      </div>
+      <button class="plain strong big" id="focus">Start focus</button>
+    </section>
+
+    <section>
+      <div class="press">
+        <svg viewBox="0 0 58 58" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle class="tap b" cx="29" cy="29" r="27" stroke-opacity=".45"/><circle class="tap" cx="29" cy="29" r="21" stroke-opacity=".75"/><circle cx="29" cy="29" r="14" fill="currentColor" stroke="none"/></svg>
+        <div><h2>Double-click the knob</h2><p id="knobNow" role="status"></p></div>
+      </div>
+      <div id="knob"></div>
+    </section>
+
+    <section>
+      <h2>When the lamp turns on</h2>
+      <p>Choose which light it starts with.</p>
+      <div class="tiles two" id="start">
+        <button class="tile choice" data-recover="1"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13a9 9 0 1 0 3-6.700L4 9M4 4v5h5M13 8v5l3.500 2"/></svg>The last light I used</button>
+        <button class="tile choice" data-recover=""><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h12v18l-6-4.500L7 22z"/></svg>My saved light</button>
+      </div>
+      <button class="tile choice" id="save" style="width:100%;margin-top:8px"><span data-room="now"></span><span>Save the light that's on now<br><span id="nowText"></span></span></button>
+    </section>
+
+    <section>
+      <label class="line"><span><h2>Child mode</h2>Keeps the light warmer, at 4,000 K or below, to cut blue light.</span><input type="checkbox" class="switch" id="child" aria-label="Child mode"></label>
+    </section>
+
+    <section>
+      <div class="net"><svg id="bars" viewBox="0 0 44 34" fill="currentColor" aria-hidden="true"><rect x="0" y="24" width="8" height="10" rx="2"/><rect x="12" y="16" width="8" height="18" rx="2"/><rect x="24" y="8" width="8" height="26" rx="2"/><rect x="36" y="0" width="8" height="34" rx="2"/></svg>
+        <div><h2 id="ssidNow"></h2><span id="signalNow"></span></div></div>
+      <dl id="info"></dl>
+      <details><summary>Technical details</summary><div><dl id="tech"></dl></div></details>
+      <details id="moving"><summary>Move to another Wi-Fi</summary><div>
+        <div class="top"><span id="scanText" role="status"></span><button class="plain" id="scan">Scan again</button></div>
+        <p class="hint" id="scanHint" hidden></p>
+        <div id="nets"></div>
+        <form id="join" hidden autocomplete="off">
+          <div id="other"><label for="ssid">Network name, exactly as written</label><input class="wide" id="ssid" autocomplete="off" spellcheck="false"></div>
+          <div id="secret"><label for="pass" id="passLabel">Password</label><div class="peek"><input class="wide" id="pass" type="password" autocomplete="off" spellcheck="false"><button type="button" class="plain" id="peek" aria-pressed="false">Show</button></div></div>
+          <p>Check the password: if it's wrong, you'll have to reset the lamp and set it up again in Mi Home.</p>
+          <button class="plain strong big" id="move">Move lamp</button>
+        </form>
+      </div></details>
+    </section>
+  </div>
+
+  <section id="far">
+    <h2>Control from anywhere</h2>
+    <p id="farText" role="status"></p>
+    <div class="route" aria-hidden="true">
+      <div><svg width="34" height="30" viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="28" height="19" rx="3"/><path d="M12 28h10M17 22v6"/></svg>This PC</div>
+      <i></i>
+      <div id="hop"><svg width="38" height="30" viewBox="0 0 38 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10 25a7 7 0 0 1-.8-13.900A10 10 0 0 1 28.500 10 7.600 7.600 0 0 1 28 25z"/></svg><span id="hopText"></span></div>
+      <i></i>
+      <div><svg width="34" height="30" viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 28h12M12 28V8L30 4"/><path d="M20 12l-2 8M25 11v9M30 10l2 8" stroke-opacity=".6"/></svg>Lamp</div>
+    </div>
+    <img id="farQr" alt="Xiaomi sign-in QR code" hidden>
+    <div class="group"><button class="plain strong" id="farOn">Sign in and turn on</button><button class="plain" id="farBrowser" hidden>Use a browser instead</button><button class="plain" id="farOff" hidden>Turn off and sign out</button></div>
+  </section>
+
+  <section id="solo" hidden>
+    <h2>No Wi-Fi mode</h2>
+    <p id="soloText" role="status"></p>
+    <div class="route" aria-hidden="true">
+      <div><svg width="34" height="30" viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="28" height="19" rx="3"/><path d="M12 28h10M17 22v6"/></svg>This PC</div>
+      <i></i><span id="soloHop">No router needed</span><i></i>
+      <div><svg width="34" height="30" viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 28h12M12 28V8L30 4"/><path d="M20 12l-2 8M25 11v9M30 10l2 8" stroke-opacity=".6"/></svg>Lamp</div>
+    </div>
+    <label class="line"><span>Use No Wi-Fi mode<small id="soloNow"></small></span><input type="checkbox" class="switch" id="soloOn"></label>
+    <div id="soloAsk" hidden><p>The lamp will leave its Wi-Fi and join this PC, so Mi Home can't reach it until you switch back. If it can't join, you may have to reset it and set it up again. You're asked this only the first time.</p>
+      <div class="group"><button class="plain strong" id="soloGo">Move lamp now</button><button class="plain" id="soloCancel">Cancel</button></div></div>
+    <form id="soloKey" hidden autocomplete="off"><label for="soloPass" id="soloPassLabel"></label><div class="peek"><input class="wide" id="soloPass" type="password" maxlength="63" autocomplete="off" spellcheck="false"><button class="plain strong" id="soloSend">Save</button></div>
+      <p>Check it carefully. The lamp uses it to get back on its Wi-Fi.</p></form>
+    <label class="line"><span>Automatic<small>Turns on by itself when the lamp's Wi-Fi is gone, and off when it's back. This PC then uses that Wi-Fi's name and password, so other devices that know it may connect to this PC.</small></span><input type="checkbox" class="switch" id="soloAuto"></label>
+  </section>
+</div></section>
+
+<!-- renders of the Blender model in model/, put here by lamp.py -->
+<script type="application/json" id="scene">__SCENE__</script>
+<script nonce="__NONCE__">
+"use strict";
+/* a file or link dropped on the window must not open in it */
+for (const type of ["dragover", "drop"]) addEventListener(type, e => e.preventDefault());
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+/* one gentle spring for every movement: quick to start, a slight overshoot, soft to settle */
+document.documentElement.style.setProperty("--spring", `linear(${[...Array(41)].map((_, i) => { const t = i / 40 * 7.5, z = .68, w = Math.sqrt(1 - z * z); return (1 - Math.exp(-z * t) * (Math.cos(w * t) + z / w * Math.sin(w * t))).toFixed(4); }).join(",")})`);
+
+/* ---------- colour: everything is linear light until the last step ---------- */
+const toLin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const toSrgb = v => v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055;
+const hexLin = h => [1, 3, 5].map(i => toLin(parseInt(h.slice(i, i + 2), 16) / 255));
+const WARM = hexLin("#ff9e4a"), MID = hexLin("#ffe6c6"), COOL = hexLin("#cfe0ff");
+const DESK = [.62, .56, .54], NIGHT = [.014, .019, .038];
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const tint = k => { const t = clamp((k - 2600) / 2400, 0, 1) * 2; return t < 1 ? mix(WARM, MID, t) : mix(MID, COOL, t - 1); };
+const expose = c => c.map(v => 1 - Math.exp(-v));
+const css = c => "#" + c.map(v => Math.round(clamp(toSrgb(v), 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+const luminance = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+const lit = (albedo, light, amount) => expose(albedo.map((a, i) => a * (NIGHT[i] + light[i] * amount)));
+
+/* ---------- the lamp and its light ----------
+   Blender renders the scene once with only the room's light and once with only the lamp's. Light adds up, so mixing
+   the two with the lamp's live colour and brightness gives the same picture as rendering it again. */
+const SCENE = JSON.parse($("scene").textContent);
+const canvas = $("light");
+const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
+const U = {};
+if (gl) {
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram();
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"));
+  gl.attachShader(p, shader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    uniform sampler2D wideRoom, wideLed, nearRoom, nearLed, nearGlow;
+    uniform vec4 wideAt, nearAt;                     /* left, right, bottom, top in metres of the lamp's plane */
+    uniform vec2 size, origin; uniform float dpr, scale, panel, amb, reach, side;
+    uniform vec3 light, wood, night, gain;
+    float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+    vec2 at(vec2 m, vec4 r){ return vec2((m.x-r.x)/(r.y-r.x), (r.w-m.y)/(r.w-r.z)); }
+    vec3 open(sampler2D t, vec2 uv, float bias, float gain){ vec3 v=texture2D(t,uv,bias).rgb; return v*v*gain; }   /* stored as square roots */
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, size.y*dpr - gl_FragCoord.y)/dpr;
+      vec2 m = vec2(p.x-origin.x, origin.y-p.y)/scale, w = at(m,wideAt), n = at(m,nearAt);
+      vec2 rim = min(n,1.-n), glow = open(nearGlow,n,-.6,1.).rg;
+      float near = smoothstep(0.,.06,min(rim.x,rim.y));
+      /* switching on, the light runs along the strip from the hinge to the tip, and across the desk with it */
+      float tip = mix(.09, .42, reach);
+      glow *= 1.-smoothstep(tip-.05, tip, m.x);
+      float spread = mix(1.-smoothstep(tip-.12, tip+.14, m.x), 1., reach*reach);
+      vec3 room = mix(open(wideRoom,w,0.,gain.x), open(nearRoom,n,-.6,gain.x), near);
+      vec3 led = mix(open(wideLed,w,0.,gain.y), open(nearLed,n,-.6,gain.y), near);
+      float fill = mix(.45, .95, smoothstep(origin.y-.069*scale, panel, p.y));   /* from the back of the desk to the controls */
+      vec3 c = room*(night*2.4 + light*amb*fill) + led*light*spread*2.2 + light*near*(glow.r*9. + glow.g*1.1);
+      /* the desk under the controls is one even colour, so text stays readable */
+      c = mix(c, wood*(night + light*amb), smoothstep(origin.y-.01*scale, panel, p.y));
+      c = mix(c, wood*(night + light*amb), smoothstep(side-190., side+30., p.x));   /* the same beside controls on the right */
+      c = 1. - exp(-c);
+      c = mix(c*12.92, 1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055, step(.0031308,c));
+      gl_FragColor = vec4(c + (hash(gl_FragCoord.xy)+hash(gl_FragCoord.xy+17.)-1.)/255., 1.);
+    }`));
+  gl.linkProgram(p); gl.useProgram(p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, "a"); gl.linkProgram(p); gl.useProgram(p);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ["size", "origin", "dpr", "scale", "panel", "side", "amb", "reach", "light", "wood", "night", "gain", "wideAt", "nearAt"]) U[n] = gl.getUniformLocation(p, n);
+  gl.uniform4fv(U.wideAt, SCENE.wide); gl.uniform4fv(U.nearAt, SCENE.near); gl.uniform3f(U.gain, ...SCENE.gain, 1);
+  gl.uniform3fv(U.wood, DESK); gl.uniform3fv(U.night, NIGHT);
+  Promise.all(["wideRoom", "wideLed", "nearRoom", "nearLed", "nearGlow"].map(async (name, i) => {
+    const image = new Image(); image.src = SCENE.images[name]; await image.decode();
+    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(gl.getUniformLocation(p, name), i);
+  })).then(() => { canvas.style.opacity = 1; wake(); }, e => console.error("picture", e));
+}
+
+/* ---------- layout ---------- */
+let G;
+const wide = matchMedia("(min-width: 700px) and (min-aspect-ratio: 23/20)");
+function layout() {
+  const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.round(W * dpr), h = Math.round(H * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  if (wide.matches) return spread(W, H, dpr);
+  /* more modes push the controls up; once the lamp's picture would get too small, the modes scroll instead */
+  const grid = $("modes"), rest = document.querySelector("main").offsetHeight - grid.offsetHeight;
+  if (grid.offsetHeight) grid.style.maxHeight = Math.max(140, H - rest - 200) + "px";
+  const top = document.querySelector("main").getBoundingClientRect().top;
+  const panel = top - 6, scale = Math.min(W * .82 / .45, Math.max(panel - 22, 60) / .55, 1400);
+  /* the lamp's own middle goes in the middle of the window, its foot just above the controls */
+  G = { W, H, dpr, panel, scale, side: 1e5, origin: [W / 2 - .153 * scale, panel - .06 * scale] };
+}
+function spread(W, H, dpr) {       /* controls on the right, the lamp in the middle of the rest */
+  const side = Math.round(clamp(W * .36, 400, 600)), room = W - side, grid = $("modes");
+  document.documentElement.style.setProperty("--side", side + "px");
+  if (grid.offsetHeight) grid.style.maxHeight = Math.max(140, H - ($("controls").offsetHeight - grid.offsetHeight) - 108) + "px";
+  const scale = Math.min(room * .86 / .45, H * .74 / .5, 1700);
+  G = { W, H, dpr, scale, side: room, panel: H + .25 * scale, origin: [room / 2 - .153 * scale, H / 2 + .25 * scale] };
+}
+
+/* ---------- state and springs ---------- */
+const state = { on: false, brightness: 50, kelvin: 3800, known: false, error: "", mode: "", flow: "", timer: 0, choice: "auto", linking: false };
+const spring = (x, k) => ({ x, v: 0, k });
+const S = { power: spring(0, 34), level: spring(.5, 130), kelvin: spring(3800, 110), temp: spring(3800, 260), fill: spring(50, 260) };
+const held = { bright: false, temp: false };
+let pending = {}, sending = false, touched = 0;
+const hand = { bright: 50, temp: 3800 };      /* exactly where the pointer has the handle, between whole values */
+let glow = null;                   /* the step an animated mode is on right now */
+const goals = () => ({ power: state.on ? 1 : 0, level: !glow ? state.brightness / 100 : state.mode === "focus" ? glow[1] / 100 : .2 + .25 * glow[1] / 100,   /* gentler than the lamp, so text stays calm */ kelvin: glow ? glow[0] : state.kelvin, temp: held.temp ? hand.temp : state.kelvin, fill: held.bright ? hand.bright : state.brightness });
+let running = false, last = 0;
+function wake() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .05), goal = goals(); last = now;
+  let moving = false;
+  for (const n in S) {
+    const s = S[n], scale = n === "kelvin" || n === "temp" ? 2400 : n === "fill" ? 100 : 1;
+    if (still.matches) { s.x = goal[n]; s.v = 0; continue; }
+    const k = n === "fill" && held.bright || n === "temp" && held.temp ? 3600 : s.k;      /* a held handle sticks to the pointer */
+    const w = Math.sqrt(k), d = s.x - goal[n], j = s.v + w * d, e = Math.exp(-w * dt);   /* exact critically damped step */
+    s.x = goal[n] + (d + j * dt) * e; s.v = (s.v - w * j * dt) * e;
+    if (Math.abs(s.x - goal[n]) > scale * .0008 || Math.abs(s.v) > scale * .004) moving = true;
+    else { s.x = goal[n]; s.v = 0; }
+  }
+  draw();
+  if (moving) requestAnimationFrame(frame); else running = false;
+}
+
+let inkDark = false, caption = "", captionAt = 0, captionTimer = 0;
+function draw() {
+  const power = clamp(S.power.x, 0, 1), strength = power * (.08 + .92 * clamp(S.level.x, 0, 1) ** .85);
+  const colour = tint(S.kelvin.x), light = colour.map(v => v * strength), amb = .8 + 1.1 * strength;
+  if (gl) {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(U.size, G.W, G.H); gl.uniform1f(U.dpr, G.dpr);
+    gl.uniform2fv(U.origin, G.origin); gl.uniform1f(U.scale, G.scale); gl.uniform1f(U.panel, G.panel); gl.uniform1f(U.side, G.side);
+    gl.uniform1f(U.amb, amb); gl.uniform1f(U.reach, power); gl.uniform3fv(U.light, light);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  const desk = lit(DESK, light, amb), wall = expose(light.map((v, i) => SCENE.wall.room[i] * (NIGHT[i] * 2.4 + v * amb * .45) + SCENE.wall.led[i] * v * 2.2)), root = document.documentElement.style;
+  /* 0.179 is where black and white text have equal contrast, so text always stays readable */
+  if (Math.abs(luminance(desk) - .179) > (glow ? .06 : 0)) inkDark = luminance(desk) > .179;
+  const bright = inkDark;
+  root.setProperty("--ink", bright ? "#000" : "#fff"); root.setProperty("--away", bright ? "#fff" : "#000"); root.setProperty("--track", bright ? .62 : .16);
+  root.setProperty("--glow", css(colour));
+  /* small text is softened only as far as it stays easy to read on this ground */
+  const ground = luminance(desk); let soften = 100;
+  for (let a = 72; a < 100; a += 4) {
+    const l = luminance(desk.map(v => toLin(toSrgb(v) * (1 - a / 100) + (inkDark ? 0 : a / 100)))), c = inkDark ? (ground + .05) / (l + .05) : (l + .05) / (ground + .05);
+    if (c >= 5) { soften = a; break; }
+  }
+  root.setProperty("--soften", soften + "%");
+  root.setProperty("--paper", css(desk)); root.setProperty("--onwall", luminance(wall) > .179 ? "#000" : "#fff");
+
+  const f = (S.fill.x - 1) / 99, t = (S.temp.x - 2600) / 2400, width = $("bright").offsetWidth;
+  document.querySelector(".fill").style.transform = `translateX(${(Math.max(f, 0) * (width - 22) + 22 - width).toFixed(2)}px)`;
+  $("bright").parentNode.querySelector(".thumb").style.transform = `translateX(${(f * (width - 22) + 8).toFixed(2)}px)`;
+  $("temp").parentNode.querySelector(".thumb").style.transform = `translateX(${(clamp(t, 0, 1) * (width - 22) + 8).toFixed(2)}px)`;
+  /* the dial's ring, and the small sun and half-disc by the sliders, move with the light too */
+  const turn = power * clamp(S.fill.x, 0, 100);
+  $("ring").style.strokeDasharray = `${turn.toFixed(2)} 200`; $("ring").style.opacity = turn < .4 ? 0 : 1;
+  const ray = 6.6 + 3 * f; $("rays").setAttribute("d", [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const c = Math.cos(i * Math.PI / 4), n = Math.sin(i * Math.PI / 4); return `M${(10 + 6.4 * c).toFixed(2)} ${(10 + 6.4 * n).toFixed(2)}L${(10 + ray * c).toFixed(2)} ${(10 + ray * n).toFixed(2)}`; }).join(""));
+  $("tilt").setAttribute("transform", `rotate(${(t * 180).toFixed(1)} 10 10)`);
+
+
+  /* the Windows title bar follows the wall */
+  const tone = css(wall), send = () => { captionTimer = 0; captionAt = performance.now(); window.pywebview?.api?.caption?.(caption, luminance(wall) > .179); };
+  if (tone !== caption && window.pywebview?.api?.caption) {
+    caption = tone;
+    if (!captionTimer) captionTimer = setTimeout(send, Math.max(0, 50 - (performance.now() - captionAt)));
+  }
+}
+
+/* animated modes (candle, twinkle...) are strings of "ms,2,kelvin,brightness" steps: play the same ones here */
+let playing = "", playTimer = 0;
+function play(flow) {
+  if (flow === playing) return;
+  clearTimeout(playTimer); playing = flow; glow = null;
+  if (!/^\d+(,\d+){3,}$/.test(flow)) return wake();
+  const n = flow.split(",").map(Number), steps = [];
+  for (let i = 0; i + 3 < n.length; i += 4) steps.push(n.slice(i, i + 4));
+  let i = 0;
+  const next = () => {
+    const [ms, kind, kelvin, level] = steps[i++ % steps.length];
+    if (kind === 2) { glow = [clamp(kelvin, 2600, 5000), level]; if (!document.hidden) wake(); }
+    playTimer = setTimeout(next, clamp(ms || 0, 50, 2 ** 31 - 1));
+  };
+  next();
+}
+
+const LABELS = { reading: "Reading", night: "Night read", pc: "PC mode", concentrate: "Concentrate", twinkle: "Twinkle", candle: "Candle", flash: "Flash", focus: "Focus mode" };
+const shade = k => k < 3100 ? "Warm light" : k < 4300 ? "Neutral light" : "Cool light";
+/* nothing can be set until the lamp has answered, over whichever connection */
+const locked = () => !state.known || !!state.error || state.linking;
+function freeze() {
+  const on = locked(); if ($("controls").classList.contains("locked") === on) return;
+  $("controls").classList.toggle("locked", on);
+  for (const e of [$("power"), ...document.querySelectorAll(".control"), $("library")]) e.inert = on;
+  if (on) { pending = {}; held.bright = held.temp = false; for (const e of document.querySelectorAll(".slider.held")) e.classList.remove("held"); }
+}
+function show() {
+  freeze();
+  $("power").setAttribute("aria-pressed", state.on);
+  $("bright").value = state.brightness;
+  $("temp").value = state.kelvin;
+  const kelvin = (Math.round(state.kelvin / 10) * 10).toLocaleString("en-US") + " K";
+  $("bright").setAttribute("aria-valuetext", state.brightness + "%");
+  $("temp").setAttribute("aria-valuetext", kelvin);
+  const now = active(), title = state.error ? "Not connected" : locked() ? "Connecting" : !state.on ? "Off" : nameOf(now) || shade(state.kelvin);
+  if ($("title").textContent !== title) {
+    $("title").textContent = title; $("title").className = title.length > 13 ? "long" : "";
+    if (!still.matches) $("title").animate([{ opacity: 0, transform: "translateY(9px)" }, {}], { duration: 420, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  }
+  const sub = state.error || (locked() ? "The controls unlock when the lamp answers" : !state.on ? "Press the knob or pick a mode" : state.timer ? `Turns off in ${state.timer} min` : "On");
+  if ($("sub").textContent !== sub) $("sub").textContent = sub;
+  const to = state.error || state.linking || !state.known ? "none" : state.via ? "cloud" : "direct", set = state.choice !== "auto" ? " only" : "";
+  const said = { cloud: set ? "Xiaomi only" : "Through Xiaomi", direct: set || !state.private ? "Direct" + set : "Direct, no Wi-Fi", none: state.error ? "Not connected" : "Connecting" }[to];
+  $("link").dataset.to = to; if ($("linkText").textContent !== said) $("linkText").textContent = said;
+  const value = (id, number, unit) => { if ($(id).dataset.v !== number) { $(id).dataset.v = number; const u = document.createElement("small"); u.textContent = unit; $(id).replaceChildren(number, u); } };
+  value("brightNow", String(state.brightness), "%"); value("tempNow", kelvin.replace(" K", ""), "K");
+  play(state.on ? state.flow : "");
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === now);
+  glide();
+  pictures();
+  wake();
+}
+
+/* ---------- talking to the lamp ---------- */
+const busy = () => sending || held.bright || held.temp || Object.keys(pending).length > 0;
+function accept(v) {
+  if ("on" in v) state.on = v.on;
+  if ("brightness" in v) state.brightness = Math.max(1, v.brightness);
+  if (v.mired && Math.abs(v.mired - 1e6 / state.kelvin) >= 1.6) state.kelvin = clamp(1e6 / v.mired, 2600, 5000);      /* the same warmth in the lamp's rounding doesn't nudge the handle */
+  if ("flow" in v) { state.flow = v.flow; state.timer = v.timer; if (v.flow || LABELS[state.mode] && FLOWS.has(state.mode)) state.mode = v.mode; }
+  state.via = v.via || (("flow" in v || "via" in v) ? "" : state.via);
+  if ("on" in v && "brightness" in v) state.private = !!v.private;
+  state.known = true; state.error = ""; state.linking = false; show();
+}
+const FLOWS = new Set(["twinkle", "candle", "flash", "focus"]);
+/* called from Python the moment the lamp reports a change, such as its knob being turned */
+window.lampChanged = v => { if ("moved" in v) { state.via = v.moved ? "cloud" : ""; state.linking = true; state.error = ""; again = refreshing; show(); refresh(); if ($("more").classList.contains("up")) load(); return; } if (!busy() && performance.now() - touched > 700) accept(v); };
+
+function change(v) {
+  if (locked()) return;
+  touched = performance.now();
+  if ("on" in v) state.on = v.on;
+  if ("brightness" in v) state.brightness = v.brightness;
+  if ("kelvin" in v) state.kelvin = v.kelvin;
+  if (state.flow) { pending.stop = true; state.flow = ""; }
+  if ("brightness" in v || "kelvin" in v) state.mode = "";
+  Object.assign(pending, v); show(); flush();
+}
+/* a lamp that hasn't answered for this long has probably gone, even if the connection doesn't know it yet */
+const overdue = () => setTimeout(() => { state.linking = true; show(); }, 3500);
+async function flush() {          /* one request at a time; anything newer is merged into the next */
+  if (sending || !Object.keys(pending).length) return;
+  const v = pending; pending = {}; sending = true; const slow = overdue();
+  const r = await pywebview.api.set(v).catch(e => ({ error: String(e) }));
+  sending = false; clearTimeout(slow); touched = performance.now();
+  state.error = r.error || "";
+  if (r.error) { pending = {}; show(); refresh(); } else { state.known = true; state.linking = false; show(); flush(); }
+}
+let refreshing = false, again = false;      /* again: the answer on its way came over the old connection */
+async function refresh() {
+  if (refreshing || busy()) return;
+  refreshing = true; const from = touched, slow = overdue();
+  const r = await pywebview.api.status().catch(e => ({ error: String(e) }));
+  refreshing = false; clearTimeout(slow);
+  if (again) { again = false; return refresh(); }
+  if (busy() || from !== touched) return;
+  if (r.unpaired) { mode(true); return; }
+  if (r.error) { state.error = r.error; state.linking = false; show(); } else accept(r);
+}
+
+$("power").onclick = () => {
+  change({ on: !state.on });
+  if (!still.matches) document.querySelector(".wave").animate(state.on ? [{ opacity: .7, transform: "scale(.9)" }, { opacity: 0, transform: "scale(1.9)" }] : [{ opacity: 0, transform: "scale(1.6)" }, { opacity: .5, transform: "scale(.95)" }, { opacity: 0, transform: "scale(.9)" }],
+    { duration: state.on ? 850 : 500, easing: "cubic-bezier(.1, .7, .2, 1)" });
+};
+$("power").addEventListener("wheel", e => {      /* like turning the real knob */
+  e.preventDefault(); if (!state.on || !e.deltaY) return;
+  const b = clamp(state.brightness - Math.sign(e.deltaY) * 4, 1, 100);
+  if (b !== state.brightness) change({ brightness: b });
+}, { passive: false });
+{
+  const at = (deg, r) => { const t = deg * Math.PI / 180; return `${(46 + r * Math.sin(t)).toFixed(2)} ${(46 - r * Math.cos(t)).toFixed(2)}`; };
+  $("ring").setAttribute("d", `M${at(-140, 41)}A41 41 0 1 1 ${at(140, 41)}`);
+  $("dots").setAttribute("d", [...Array(21)].map((_, i) => `M${at(-140 + i * 14, 41)}h.01`).join(""));
+}
+for (const [id, key] of [["bright", "brightness"], ["temp", "kelvin"]]) {
+  const input = $(id), slider = input.parentNode, low = Number(input.min), high = Number(input.max), round = key === "kelvin" ? 10 : 1;
+  let grip = 0;
+  const move = e => {              /* the handle's middle runs from 11px inside one end to 11px inside the other */
+    const b = slider.getBoundingClientRect();
+    hand[id] = low + clamp((e.clientX - grip - b.left - 11) / (b.width - 22), 0, 1) * (high - low);
+    const v = Math.round(hand[id] / round) * round;
+    if (v !== state[key] || !state.on) change({ on: true, [key]: v }); else wake();
+  };
+  slider.onpointerdown = e => {
+    if (e.button) return;
+    e.preventDefault(); input.focus({ preventScroll: true }); slider.setPointerCapture(e.pointerId);
+    const t = slider.querySelector(".thumb").getBoundingClientRect(), off = e.clientX - (t.left + t.width / 2);
+    grip = Math.abs(off) < 20 ? off : 0;                        /* taking the handle itself doesn't make it jump */
+    held[id] = true; slider.classList.add("held"); move(e);
+  };
+  slider.onpointermove = e => { if (held[id]) move(e); };
+  slider.onpointerup = slider.onpointercancel = slider.onlostpointercapture = () => { held[id] = false; slider.classList.remove("held"); touched = performance.now(); wake(); };
+  slider.addEventListener("wheel", e => {
+    e.preventDefault(); if (!e.deltaY || held[id]) return;
+    const v = clamp(state[key] - Math.sign(e.deltaY) * (high - low) / 25, low, high); if (v !== state[key]) change({ on: true, [key]: Math.round(v / round) * round });
+  }, { passive: false });
+  input.oninput = () => change({ on: true, [key]: Number(input.value) });      /* arrow keys */
+}
+
+/* ---------- pairing: find the lamp, type 8 digits, done ---------- */
+const HOW = "Tip the lamp over and type the 8 digits next to the house icon.";
+let lamps = [], pairing = false;
+for (let i = 0; i < 8; i++) $("digits").append(document.createElement("span"));
+const code = () => $("code").value.replace(/\D/g, "").slice(0, 8);
+const chosen = () => $("which").value || lamps.find(l => l.free)?.id;
+
+/* ---------- modes and the More page ---------- */
+let noteTimer = 0;
+function note(text, stay) {
+  $("note").textContent = text || ""; clearTimeout(noteTimer);
+  if (text && !stay) noteTimer = setTimeout(() => { $("note").textContent = ""; }, 5000);
+}
+async function ask(name, ...args) {
+  touched = performance.now();
+  const r = await pywebview.api[name](...args).catch(e => ({ error: String(e) }));
+  touched = performance.now();
+  return r || {};
+}
+async function act(name, args, done) {   /* do something on the More page and say what happened */
+  const r = await ask(name, ...args);
+  if (r.error) note(r.error, true); else if (done) note(done);
+  setTimeout(refresh, 400);
+  return !r.error;
+}
+/* Steady modes are just a brightness and a warmth. Moving ones are played by the lamp itself. */
+const STEADY = { reading: [4000, 100], night: [4000, 40], pc: [2700, 30], concentrate: [5000, 100] };
+const MOVING = { twinkle: [[4000, 90], [4000, 10], [4000, 70], [4000, 5], [4000, 100], [4000, 15]], candle: [[2700, 50], [2700, 15], [2700, 80], [2700, 40], [2700, 90], [2700, 30]], flash: [[5000, 100], [5000, 5], [5000, 100], [5000, 5], [5000, 100]] };
+let own = [], editing = false, making = null;      /* own: your modes. making: the one being named, and the light to go back to */
+const lightOf = id => STEADY[id] || (m => m && [m.kelvin, m.brightness])(own.find(m => m.id === id));
+const nameOf = id => LABELS[id] || own.find(m => m.id === id)?.name || "";
+/* the lamp works in whole mireds, so a warmth it reports can be one off from the one asked for */
+const matches = id => { const l = lightOf(id); return !!l && l[1] === state.brightness && Math.abs(1e6 / l[0] - 1e6 / state.kelvin) < 1.6; };
+function active() {
+  if (!state.on || !state.known) return "";
+  if (state.flow || FLOWS.has(state.mode)) return state.mode;
+  return matches(state.mode) ? state.mode : [...Object.keys(STEADY), ...own.map(m => m.id)].find(matches) || "";
+}
+function light(id) {
+  const [kelvin, brightness] = lightOf(id);
+  change({ on: true, kelvin, brightness }); state.mode = id; show();
+}
+async function choose(id) {
+  if (lightOf(id)) return light(id);
+  const off = state.on && state.mode === id;
+  state.mode = off ? "" : id; if (off) state.flow = ""; else state.on = true; show();
+  const r = off ? await ask("stop") : await ask("mode", id);
+  if (r.error) { state.mode = ""; show(); if (/account/.test(r.error)) openMore(); else { state.error = r.error; show(); } }
+  setTimeout(refresh, 500);
+}
+
+/* a dark strip lit the way the mode lights your desk */
+const beam = (k, b) => { const c = tint(k).map(v => Math.round(clamp(toSrgb(v), 0, 1) * 255)).join(" "); return a => `rgb(${c} / ${(a * (.16 + .84 * (b / 100) ** .8)).toFixed(2)})`; };
+function swatch(id) {
+  const i = document.createElement("i");
+  if (MOVING[id]) { i.className = "moves"; i.style.backgroundImage = `linear-gradient(90deg, ${[...MOVING[id], MOVING[id][0]].map(([k, b]) => beam(k, b)(1)).join(", ")})`; }
+  else { const c = beam(...lightOf(id)); i.style.backgroundImage = `radial-gradient(75% 150% at 50% 0, ${c(1)} 10%, ${c(.45)} 55%, ${c(.12)} 100%)`; }
+  return i;
+}
+function tile(id, name) {
+  const b = document.createElement("button"), s = document.createElement("span"), mine = own.some(m => m.id === id);
+  b.className = "mode" + (mine ? " own" : ""); b.dataset.mode = id; s.textContent = b.title = name;
+  b.append(swatch(id), s); b.setAttribute("aria-pressed", false);
+  if (mine) b.firstChild.innerHTML = `<svg class="pencil" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 13.500l.8-3.200 7.600-7.600 2.400 2.400-7.600 7.600z"/></svg>`;
+  b.onclick = () => editing && mine ? make(id) : choose(id);
+  if (mine) b.oncontextmenu = e => { e.preventDefault(); make(id); };
+  return b;
+}
+function glide() {                 /* move the highlight to the mode in use */
+  const b = document.querySelector('.mode[aria-pressed="true"]'), pill = $("pill"); if (!pill) return;
+  if (!b || !b.offsetWidth) { pill.style.opacity = 0; return; }
+  const fresh = pill.style.opacity !== "1", to = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
+  pill.style.width = b.offsetWidth + "px"; pill.style.height = b.offsetHeight + "px";
+  if (fresh) { pill.style.transition = "opacity .25s"; pill.style.transform = to; void pill.offsetWidth; pill.style.transition = ""; }
+  pill.style.opacity = "1"; pill.style.transform = to;
+}
+function shelve() {
+  const add = document.createElement("button"); add.className = "mode new"; add.id = "add"; add.title = "Save a light as a new mode";
+  add.innerHTML = `<i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2.500v11M2.500 8h11"/></svg></i><span>New mode</span>`;
+  add.onclick = () => make();
+  if (!own.length) editing = false;
+  $("edit").hidden = !own.length; $("edit").textContent = editing ? "Done" : "Edit"; $("edit").setAttribute("aria-pressed", editing);
+  $("shelf").classList.toggle("editing", editing);
+  const pill = $("pill") || Object.assign(document.createElement("div"), { id: "pill" });
+  $("modes").replaceChildren(pill, ...[...Object.keys(STEADY), ...Object.keys(MOVING)].map(id => tile(id, LABELS[id])), ...own.map(m => tile(m.id, m.name)), ...(own.length < 40 ? [add] : []));
+}
+/* change what's at the bottom, and slide the rest of the page to its new place */
+let sliding = null;
+function slide(swap) {
+  const shelf = $("shelf"), from = shelf.offsetHeight; sliding?.cancel();
+  swap(); layout();
+  const to = shelf.offsetHeight;
+  if (still.matches || from === to || !from) return;
+  shelf.style.overflow = "hidden";
+  const move = sliding = shelf.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 380, easing: "cubic-bezier(.2, .8, .2, 1)" });
+  move.onfinish = move.oncancel = () => { if (sliding === move) { sliding = null; shelf.style.overflow = ""; } };
+}
+$("edit").onclick = () => { editing = !editing; shelve(); show(); };
+
+function make(id) {                /* the sliders keep working, so you set the light by looking at it */
+  const m = own.find(m => m.id === id), before = { on: state.on, brightness: state.brightness, kelvin: state.kelvin, mode: state.mode, flow: state.flow };
+  making = { id, before };
+  if (m) light(id); else if (state.flow || FLOWS.has(state.mode)) change({ on: true, brightness: state.brightness, kelvin: state.kelvin });
+  $("makerTitle").textContent = m ? "Edit mode" : "New mode";
+  $("makerText").textContent = "Set the light with the sliders above, then name it.";
+  $("name").value = m?.name || ""; $("remove").hidden = !m; $("remove").textContent = "Delete"; $("keep").disabled = !m;
+  slide(() => { $("library").hidden = true; $("maker").hidden = false; });
+  $("name").focus(); $("name").select();
+}
+function made(focus) {             /* back to the modes */
+  making = null; editing = false;
+  slide(() => { $("maker").hidden = true; $("library").hidden = false; shelve(); }); show();
+  const b = focus && document.querySelector(`[data-mode="${focus}"]`) || $("add") || $("modes").querySelector(".mode");
+  b.focus({ preventScroll: true }); if (focus) { b.classList.add("fresh"); b.scrollIntoView({ block: "nearest" }); }
+}
+async function store(next, focus) {
+  $("keep").disabled = $("remove").disabled = true;
+  const r = await ask("save_modes", next);
+  $("keep").disabled = $("remove").disabled = false;
+  const added = r.modes?.length > own.length;
+  if (r.error || !r.modes) { $("makerText").textContent = r.error || "Couldn't save your modes."; return; }
+  own = r.modes; if (focus) state.mode = focus;
+  made(focus); if (added) grow();
+}
+$("maker").onsubmit = e => {
+  e.preventDefault(); const name = $("name").value.trim().replace(/\s+/g, " ");
+  if (!name || !making || $("keep").disabled) return;
+  const id = making.id || "my-" + Date.now().toString(36), same = v => v.toLowerCase() === name.toLowerCase();
+  if ([...Object.keys(STEADY), ...Object.keys(MOVING)].some(k => same(LABELS[k])) || own.some(m => m.id !== id && same(m.name))) {
+    $("makerText").textContent = `You already have a mode called ${name}. Pick another name.`; $("name").select(); return;
+  }
+  const m = { id, name, brightness: Math.round(state.brightness), kelvin: Math.round(state.kelvin) };
+  store(making.id ? own.map(o => o.id === id ? m : o) : [...own, m], id);
+};
+$("name").oninput = () => { $("keep").disabled = !$("name").value.trim(); };
+$("cancel").onclick = () => {      /* put the light back the way it was */
+  const b = making.before, now = state;
+  if (b.mode === "focus") { ask("focus", minutes("work"), minutes("rest")); state.mode = "focus"; }
+  else if (FLOWS.has(b.mode)) { state.mode = ""; choose(b.mode); }
+  else if (b.on !== now.on || b.brightness !== now.brightness || b.kelvin !== now.kelvin) { change({ on: b.on, brightness: b.brightness, kelvin: b.kelvin }); state.mode = b.mode; }
+  made();
+};
+$("remove").onclick = () => {
+  if ($("remove").textContent === "Delete") { $("remove").textContent = "Really delete?"; return; }
+  store(own.filter(m => m.id !== making.id));
+};
+$("remove").onblur = () => { $("remove").textContent = "Delete"; };
+function grow() {                  /* taller window for more modes, as far as the screen allows */
+  const more = $("modes").scrollHeight - $("modes").clientHeight;
+  pywebview.api.grow(more > 1 ? more * devicePixelRatio : 0);          /* 0 still keeps the window on the screen */
+}
+async function loadModes() { const r = await ask("modes"); if (r.modes?.length) { own = r.modes; slide(shelve); show(); } grow(); }
+shelve();
+
+const signal = v => (v >= -55 ? "Excellent" : v >= -67 ? "Good" : v >= -75 ? "Fair" : "Weak") + ` signal, ${v} dBm`;
+const uptime = s => s < 3600 ? `${Math.floor(s / 60)} min` : s < 172800 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} days`;
+let returnTo = null, details = null, unread = true;
+async function openMore() {
+  returnTo = document.activeElement; $("more").classList.add("up"); pictures(); document.querySelector("main").inert = true; $("close").focus();
+  if (!details) note("Reading the lamp's settings", true);
+  await load();
+}
+function closeMore() {
+  if (wanted) { soloDone(); if (seenOwn) solo(seenOwn, details); } $("more").classList.remove("up"); $("moving").open = false; document.querySelector("main").inert = false; pick(null); returnTo?.focus();
+}
+let loads = 0;
+async function load() {
+  const turn = ++loads, r = await ask("details");
+  if (turn !== loads) return;               /* a newer answer is on its way */
+  anywhere(r); if (r.own) solo(r.own, r); if (r.choice && r.choice !== state.choice) { chosenRoute(r.choice); show(); }
+  $("signin").hidden = !(r.signin || /key may have changed/.test(r.error || "")); $("settings").hidden = !r.net;
+  if (r.error) { unread = true; return signing || note(r.error, true); }
+  if (unread) note(""); unread = false; if (!r.net) return;
+  details = r; state.timer = r.timer;
+  $("child").checked = r.child; recover = r.recover; showKnob(r.knob, r.knob_label);
+  const n = r.net;
+  $("ssidNow").textContent = n.ssid || "Wi-Fi"; $("signalNow").textContent = n.rssi ? signal(n.rssi) : "";
+  const bars = n.rssi >= -55 ? 4 : n.rssi >= -67 ? 3 : n.rssi >= -75 ? 2 : 1;
+  [...$("bars").children].forEach((b, i) => b.setAttribute("opacity", i < bars ? 1 : .25));
+  table($("info"), { "MAC address": n.mac, "IP address": n.ip });
+  table($("tech"), { "Router": n.gateway, "Access point": n.bssid, "Channel": n.channel, "Firmware": n.firmware, "Model": n.model, "Running for": n.uptime && uptime(n.uptime) });
+  show();
+}
+/* ---- choose the connection by hand ---- */
+function routes(open) {
+  if (open === !$("routes").hidden) return;
+  $("routes").hidden = !open; $("link").setAttribute("aria-expanded", open);
+  if (open) $("routes").querySelector('[aria-checked="true"]').focus({ preventScroll: true });
+}
+function chosenRoute(v) { state.choice = v; for (const b of $("routes").children) b.setAttribute("aria-checked", b.value === v); }
+$("link").onclick = () => routes($("routes").hidden);
+addEventListener("pointerdown", e => { if (!e.target.closest("#routes, #link")) routes(false); });
+$("routes").onkeydown = e => {
+  const by = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$("routes").children];
+  if (by) { e.preventDefault(); all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus(); }
+};
+for (const b of $("routes").children) b.onclick = async () => {
+  const before = state.choice; routes(false); $("link").focus({ preventScroll: true });
+  if (b.value === before && !state.error) return;
+  chosenRoute(b.value); state.error = ""; state.linking = true; show();
+  const r = await ask("connect", b.value);
+  if (r.signin || r.error) { chosenRoute(before); state.linking = false; show(); }
+  if (r.signin) { await openMore(); $("far").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); return note("Sign in first to connect through Xiaomi."); }
+  again = refreshing; refresh();
+};
+
+/* ---- control from anywhere ---- */
+function anywhere(r) {
+  const expired = /signed you out/.test(r.error || ""), on = r.anywhere && !expired;
+  $("more").classList.toggle("on", on); $("more").classList.toggle("away", on && r.away); $("more").classList.toggle("straight", on && !r.away);
+  $("farText").textContent = expired ? "Xiaomi has signed you out. Sign in again to use the lamp from another Wi-Fi."
+    : !on ? "Use the lamp while this PC is on a different Wi-Fi. Commands then go through Xiaomi's servers, so you need to sign in. On the lamp's own Wi-Fi, nothing changes."
+    : r.choice === "cloud" ? "On and in use, because you chose Xiaomi only on the home page." : r.choice === "direct" ? "On, but paused, because you chose Direct only on the home page."
+    : r.own?.there ? "On, but not needed while the lamp is on this PC's own network."
+    : r.away ? "On and in use. This PC is on a different Wi-Fi, so commands go through Xiaomi's servers." : "On, but not needed right now. This PC is talking to the lamp directly.";
+  $("hopText").textContent = on && !r.away ? "Direct" : "Xiaomi";
+  if (!signing) $("farOn").hidden = on;
+  $("farOn").textContent = expired ? "Sign in again" : "Sign in and turn on"; $("farOff").hidden = !r.anywhere;
+  $("moving").hidden = !!r.away;             /* moving the lamp needs the direct connection */
+}
+$("farOff").onclick = async () => { if (await act("anywhere_off", [], "Control from anywhere is off. Your sign-in was removed from this PC.")) load(); };
+
+/* ---- no Wi-Fi mode: the lamp on a network made by this PC ---- */
+let solving = false, solos = 0, seenOwn = null, wanted = null;      /* wanted: the switch being answered for, while a question is open */
+const STAGES = { looking: "Checking which Wi-Fi is around.", network: "Starting this PC's network.", moving: "Sending the lamp to this PC.", joining: "Waiting for the lamp to join. This can take a minute.", returning: "Sending the lamp back to its Wi-Fi." };
+function solo(o, r) {
+  seenOwn = o;
+  const busy = solving || !!o.stage, home = o.home || "its Wi-Fi";
+  $("solo").hidden = !o.home && !o.there && !r?.net && $("solo").hidden;
+  $("solo").classList.toggle("live", o.joined && !o.leaving);
+  $("soloText").textContent = "Use the lamp where there is no router or internet. This PC makes a network and the lamp connects straight to it. Your Wi-Fi password is filled in for you.";
+  $("soloNow").textContent = busy ? STAGES[o.stage] || "Working on it."
+    : o.leaving ? `The lamp is going back to ${home}.`
+    : o.error ? o.error
+    : !o.on ? o.there ? "Off. The lamp is waiting for this PC and only its knob works." : "Off"
+    : o.joined ? o.twin ? `On, in place of ${home}. Keep the app open.` : "On. The lamp is connected to this PC. Keep the app open."
+    : "On. Waiting for the lamp to join. Check that it's plugged in.";
+  if (!wanted) { $("soloOn").checked = busy ? $("soloOn").checked : o.on && !o.leaving; $("soloAuto").checked = o.auto; }
+  $("soloOn").disabled = $("soloAuto").disabled = busy || !!o.leaving || !!wanted;
+}
+async function soloLook() { const turn = ++solos, o = await pywebview.api.own_state().catch(() => null); if (o && turn === solos) solo(o, details); return o; }
+function soloDone() { wanted = null; $("soloAsk").hidden = $("soloKey").hidden = true; $("soloPass").value = ""; }
+async function soloSet(name, on, sure = false, key = "") {
+  if (solving) return;
+  solving = true; soloDone(); note(""); soloLook(); const watch = setInterval(soloLook, 1000);
+  const r = name === "own_auto" ? await ask(name, on, key) : await ask(name, on, sure, key);
+  clearInterval(watch); solving = false; solos++;
+  if (r.consent || r.password) {
+    wanted = { name, on, sure };
+    $("soloAsk").hidden = !r.consent; $("soloKey").hidden = !r.password; $("soloPassLabel").textContent = `Password for ${r.password}, needed once`;
+    await soloLook(); (r.consent ? $("soloCancel") : $("soloPass")).focus(); return;
+  }
+  await soloLook(); again = refreshing; refresh(); if (name === "own_switch" && !r.error) load();      /* its own error would cover this one */
+  note(r.error || (name === "own_auto" ? on ? "Automatic is on. Keep the app open for it to work." : "Automatic is off."
+    : !on ? seenOwn?.leaving ? "The lamp is going back to its Wi-Fi. This takes a minute." : "No Wi-Fi mode is off."
+    : r.joined === false ? "The lamp hasn't joined yet. Keep the app open, it may need a few minutes." : "No Wi-Fi mode is on."), !!r.error || r.joined === false);
+}
+$("soloOn").onchange = () => soloSet("own_switch", $("soloOn").checked);
+$("soloAuto").onchange = () => soloSet("own_auto", $("soloAuto").checked);
+$("soloGo").onclick = () => soloSet("own_switch", true, true);
+$("soloCancel").onclick = () => { soloDone(); soloLook().then(() => $("soloOn").focus()); };
+$("soloKey").onsubmit = e => {
+  e.preventDefault(); const key = $("soloPass").value, w = wanted; if (!w) return;
+  if (key.length < 8) return note("A Wi-Fi password has 8 to 63 characters.");
+  soloSet(w.name, w.on, w.sure, key);
+};
+setInterval(async () => {      /* follow the lamp joining and leaving while the page is open */
+  if (solving || document.hidden || $("solo").hidden || !$("more").classList.contains("up") || !(seenOwn?.there || seenOwn?.auto)) return;
+  const before = seenOwn.joined, o = await soloLook();
+  if (o?.joined && !before) { again = refreshing; refresh(); load(); }
+}, 3000);
+
+$("open").onclick = openMore; $("close").onclick = closeMore;
+addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("routes").hidden) { routes(false); $("link").focus(); return; }
+  if ($("more").classList.contains("up")) closeMore(); else if (making) $("cancel").click(); else if (editing) $("edit").click();
+});
+setInterval(() => { if ($("more").classList.contains("up") && !$("settings").hidden && !document.hidden && !busy()) load(); }, 15000);
+
+function table(dl, rows) {
+  const list = Object.entries(rows).filter(([, v]) => v).map(([k, v]) => [k, String(v)]), key = JSON.stringify(list);
+  if (dl.dataset.key === key) return;          /* unchanged: keep any text the user has selected */
+  dl.dataset.key = key;
+  dl.replaceChildren(...list.flatMap(([k, v]) => {
+    const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = k; d.textContent = v; return [t, d]; }));
+}
+/* a small dark room showing how a light looks: its colour, and its brightness as the strength of the beam */
+function room(kelvin, level) {
+  const c = css(tint(kelvin)), a = (.1 + .9 * (level / 100) ** .8).toFixed(2);
+  return `<svg class="room" viewBox="0 0 72 40" aria-hidden="true"><rect width="72" height="40" fill="#1b1920"/><rect y="31" width="72" height="9" fill="#2b2830"/>` +
+    `<path d="M20 9h32l14 22H6z" fill="${c}" opacity="${(a * .55).toFixed(2)}"/><ellipse cx="36" cy="33" rx="30" ry="4.500" fill="${c}" opacity="${a}"/><rect x="18" y="6" width="36" height="3.500" rx="1.750" fill="${c}"/></svg>`;
+}
+/* the filled part is the share of an hour */
+function clock(m) {
+  const t = m / 60 * 2 * Math.PI, x = (20 + 13 * Math.sin(t)).toFixed(2), y = (20 - 13 * Math.cos(t)).toFixed(2);
+  return `<svg class="clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.500" fill="none" stroke="currentColor" stroke-width="2"/>` +
+    (m >= 60 ? `<circle cx="20" cy="20" r="13" fill="currentColor"/>` : `<path d="M20 20V7A13 13 0 ${m > 30 ? 1 : 0} 1 ${x} ${y}z" fill="currentColor"/>`) + `</svg>`;
+}
+const timerFocus = `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="13" cy="13" r="10"/><circle cx="13" cy="13" r="5"/><circle cx="13" cy="13" r="1.500" fill="currentColor"/></svg>`;
+const MINUTES = [5, 15, 30, 60];
+
+/* ---- turn off after ---- */
+$("timers").innerHTML = MINUTES.map(m => `<button class="tile" value="${m}">${clock(m)}<span>${m} min</span></button>`).join("");
+async function setTimer(m) {
+  if (await act("timer", [m], m ? `The light turns off in ${m} min.` : "Timer cancelled.")) { state.timer = m; show(); }
+}
+for (const b of $("timers").children) b.onclick = () => setTimer(Number(b.value));
+$("cancelTimer").onclick = () => { $("timers").firstChild.focus(); setTimer(0); };
+
+/* ---- focus ---- */
+const minutes = id => clamp(Math.round($(id).value) || Number($(id).defaultValue), 1, Number($(id).max));
+function bars() {
+  for (const id of ["work", "rest"]) { const b = $(id + "Bar"), m = minutes(id); b.style.flex = `${m} 1 0`; b.lastChild.textContent = `${m} min`; }
+}
+for (const id of ["work", "rest"]) { $(id).oninput = bars; $(id).onchange = () => { $(id).value = minutes(id); bars(); }; }
+for (const b of document.querySelectorAll("[data-by]")) b.onclick = () => {
+  const i = $(b.dataset.for), by = Number(b.dataset.by), now = minutes(i.id);      /* land on round fives */
+  i.value = clamp(by > 0 ? Math.floor(now / 5) * 5 + 5 : Math.ceil(now / 5) * 5 - 5, 1, Number(i.max)); bars();
+};
+bars();
+$("focus").onclick = async () => {
+  if (state.mode === "focus") { state.mode = state.flow = ""; show(); return act("stop", [], "Focus mode stopped."); }
+  const w = minutes("work"), b = minutes("rest"); $("work").value = w; $("rest").value = b; bars();
+  if (await act("focus", [w, b], `Focus mode on: ${w} min work, ${b} min rest.`)) { state.mode = "focus"; show(); }
+};
+
+/* ---- double click ---- */
+const LIGHTS = { reading: ["Reading", 4000, 100], night: ["Night read", 4000, 40], pc: ["PC mode", 2700, 30], concentrate: ["Concentrate", 5000, 100] };
+$("knob").innerHTML =
+  `<h3>Switches to a light</h3><div class="tiles">${Object.entries(LIGHTS).map(([k, [n, ct, b]]) => `<button class="tile" value="${k}">${room(ct, b)}<span>${n}</span></button>`).join("")}</div>` +
+  `<h3>Turns the light off after</h3><div class="tiles">${MINUTES.map(m => `<button class="tile" value="delay:${m}">${clock(m)}<span>${m} min</span></button>`).join("")}</div>` +
+  `<h3>Something else</h3><div class="tiles two"><button class="tile choice" value="current"><span data-room="now"></span>The light that's on now</button><button class="tile choice" value="focus">${timerFocus}Focus mode</button></div>`;
+function showKnob(value, label) {
+  const [kind, m] = value.split(":");
+  $("knobNow").textContent = kind === "focus" ? "Now: starts Focus mode" : kind === "delay" ? `Now: turns the light off after ${m} min` :
+    LIGHTS[value] ? `Now: switches to ${LIGHTS[value][0]}` : label === "My light" ? "Now: switches to the light you saved" : `Now: switches to ${label}`;
+  for (const b of $("knob").querySelectorAll("button")) b.setAttribute("aria-pressed", b.value === value);
+}
+for (const b of $("knob").querySelectorAll("button")) b.onclick = async () => {
+  if (await act("knob", [b.value], "Double click saved.")) showKnob(b.value === "current" ? "other" : b.value, "My light");
+};
+
+/* ---- when the lamp turns on, child mode ---- */
+let recover = false;
+for (const b of $("start").children) b.onclick = async () => {
+  const v = !!b.dataset.recover;
+  if (await act("option", ["recover", v], v ? "The lamp will start with the last light you used." : "The lamp will start with your saved light.")) { recover = v; show(); }
+};
+$("child").onchange = async () => { const v = $("child").checked; if (!await act("option", ["child", v], v ? "Child mode is on." : "Child mode is off.")) $("child").checked = !v; };
+$("save").onclick = () => act("save_default", [], "Saved as your starting light.");
+
+/* everything on the page that follows the lamp */
+function pictures() {
+  $("timerTitle").textContent = state.timer ? `Turns off in ${state.timer} min` : "Turn off after"; $("cancelTimer").hidden = !state.timer;
+  $("focus").textContent = state.mode === "focus" ? "Stop focus" : "Start focus";
+  for (const b of $("start").children) b.setAttribute("aria-pressed", !!b.dataset.recover === recover);
+  const k = Math.round(state.kelvin / 10) * 10, now = `${state.brightness}%, ${k.toLocaleString("en-US")} K`;
+  if ($("nowText").textContent === now || !$("more").classList.contains("up")) return;
+  $("nowText").textContent = now;
+  for (const e of document.querySelectorAll("[data-room]")) e.innerHTML = room(k, state.brightness);
+}
+
+/* ---- move to another Wi-Fi: this PC scans, you pick a network and type its password ---- */
+const OTHER = {};                  /* stands for "Other network", where the name is typed */
+let nets = [], picked = null, scanning = false;
+const strength = v => v >= -55 ? 4 : v >= -67 ? 3 : v >= -75 ? 2 : 1;
+const meter = v => `<svg viewBox="0 0 44 34" fill="currentColor" aria-hidden="true">${[0, 1, 2, 3].map(i => `<rect x="${i * 12}" y="${24 - i * 8}" width="8" height="${10 + i * 8}" rx="2" opacity="${i < strength(v) ? 1 : .25}"/>`).join("")}</svg>`;
+const lock = `<svg class="lock" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><path d="M3 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect y="7.5" width="14" height="10.500" rx="2"/></svg>`;
+function row(n) {
+  const b = document.createElement("button"), text = document.createElement("span"), mine = n.ssid && n.ssid === details?.net?.ssid;
+  b.type = "button"; b.className = "pick"; b.disabled = !!(mine || n.why);
+  text.textContent = n === OTHER ? "Other network" : n.ssid;
+  const small = mine ? "The lamp is on this one" : n.why || (n === OTHER ? "Type a hidden or unlisted name" : n.rssi < -75 ? "Weak signal here" : n.locked ? "" : "Open, no password");
+  if (small) { const s = document.createElement("small"); s.textContent = small; text.append(s); }
+  b.innerHTML = n === OTHER ? `<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4v14M4 11h14"/></svg>` : meter(n.rssi);
+  b.append(text); if (n.locked) b.insertAdjacentHTML("beforeend", lock);
+  if (!b.disabled) { b.setAttribute("aria-expanded", n === picked); b.onclick = () => pick(n === picked ? null : n); }
+  b.net = n; return b;
+}
+function list() {
+  $("moving").querySelector("div").append($("join"));            /* keep the form safe while the rows are replaced */
+  const mine = n => n.ssid === details?.net?.ssid;
+  const order = [...nets.filter(mine), ...nets.filter(n => !mine(n) && !n.why), OTHER, ...nets.filter(n => !mine(n) && n.why)];
+  $("nets").replaceChildren(...order.map(row)); place();
+}
+function place() {
+  for (const b of $("nets").querySelectorAll(".pick:not(:disabled)")) b.setAttribute("aria-expanded", b.net === picked);
+  const at = [...$("nets").children].find(b => b.net && b.net === picked);
+  $("join").hidden = !at; if (!at) return;
+  if (at.nextSibling !== $("join")) at.after($("join"));
+  const other = picked === OTHER;
+  $("other").hidden = !other; $("secret").hidden = !other && !picked.locked;
+  $("passLabel").textContent = other ? "Password, or empty for an open network" : "Password";
+  ready();
+}
+function pick(n) {
+  picked = n; $("pass").value = ""; $("ssid").value = ""; peek(false); place();
+  if (n) { (n === OTHER ? $("ssid") : n.locked ? $("pass") : $("move")).focus(); $("join").scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" }); }
+}
+function peek(on) { $("pass").type = on ? "text" : "password"; $("peek").textContent = on ? "Hide" : "Show"; $("peek").setAttribute("aria-pressed", on); }
+$("peek").onclick = () => { peek($("pass").type === "password"); $("pass").focus(); };
+const target = () => picked === OTHER ? $("ssid").value : picked?.ssid || "";
+function ready() {
+  const name = target(), size = $("pass").value.length, open = picked !== OTHER && !picked.locked;
+  $("move").textContent = name ? `Move lamp to ${name}` : "Move lamp";
+  $("move").disabled = !name || !(open || size >= 8 && size <= 63 || picked === OTHER && !size);
+}
+$("ssid").oninput = $("pass").oninput = ready;
+async function findNets() {
+  if (scanning) return;
+  scanning = true; $("scan").disabled = true; $("scanHint").hidden = true; $("scanText").textContent = "Looking for networks";
+  const net = details?.net || {}, r = await ask("networks", net.bssid || "");
+  scanning = false; $("scan").disabled = false;
+  const old = picked; nets = r.networks || [];
+  if (old && old !== OTHER) picked = nets.find(n => n.ssid === old.ssid && !n.why) || null;      /* keep the choice, and the password being typed */
+  if (!picked) $("pass").value = "";
+  const usable = nets.filter(n => !n.why && n.ssid !== net.ssid).length;
+  $("scanText").textContent = r.error ? "Couldn't scan" : r.blind ? "No usable networks seen" : usable ? "Networks the lamp can join" : "No other networks the lamp can join";
+  const far = !r.blind && net.rssi && (r.here == null || Math.abs(r.here - net.rssi) > 20);
+  $("scanHint").textContent = r.error || (r.blind ? "This PC sees no 2.4 GHz Wi-Fi, the only kind the lamp uses. Its 2.4 GHz mode may be off: look in Device Manager, under your Wi-Fi adapter's Advanced settings." :
+    far ? "This PC may be too far from the lamp for this list to match. Move them closer and scan again." : "");
+  $("scanHint").hidden = !$("scanHint").textContent;
+  list();
+}
+$("scan").onclick = findNets;
+$("moving").ontoggle = () => { if ($("moving").open) findNets(); else pick(null); };
+$("join").onsubmit = async e => {
+  e.preventDefault(); if ($("move").disabled) return;
+  const name = target(), secret = picked !== OTHER && !picked.locked ? "" : $("pass").value;
+  $("move").disabled = true; const r = await ask("move", name, secret);
+  if (r.error) { ready(); return note(r.error, true); }
+  $("moving").open = false;
+  soloLook(); note(`The lamp is moving to ${name}. Connect this PC to the same network to keep controlling it.`, true);
+};
+
+let signing = false;
+async function signIn(go, qr, browser, far) {
+  if (signing) return note("A sign-in is already open.");
+  signing = go.disabled = true; let done = false;
+  for (let i = 0; i < 5 && $("more").classList.contains("up"); i++) {
+    const r = await ask("signin_start");
+    if (r.error) { note(r.error, true); break; }
+    qr.src = "data:image/png;base64," + r.qr; qr.hidden = browser.hidden = false; go.hidden = true; qr.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" });
+    note("Scan the code with your phone and approve it with your Mi Home account.", true);
+    let w = await ask("signin_wait");
+    if (w.expired) continue;
+    if (!w.error) {
+      qr.hidden = browser.hidden = true; note("Approved. Setting up your lamp, this takes a few seconds.", true);
+      loads++; w = await ask("signin_finish", far);
+    }
+    signing = false;
+    if (w.error) note(w.error, true); else { go.hidden = true; refresh(); await load(); note(far ? "Control from anywhere is on. You can use the lamp from any Wi-Fi now." : ""); }
+    if (!w.error && far) done = true;
+    break;
+  }
+  signing = go.disabled = false; go.hidden = done; qr.hidden = browser.hidden = true;
+}
+$("begin").onclick = () => signIn($("begin"), $("qr"), $("browser"), false);
+$("farOn").onclick = () => signIn($("farOn"), $("farQr"), $("farBrowser"), true);
+$("browser").onclick = $("farBrowser").onclick = () => ask("signin_browser");
+
+function mode(on) {
+  $("pair").hidden = !on; $("controls").hidden = on;
+  if (on && !pairing) { pairing = true; drawCode(); $("pairText").textContent = HOW; $("code").focus(); scan(); }
+  if (!on) pairing = false;
+  layout(); wake();
+}
+function drawCode() {
+  const v = code(); $("code").value = v;
+  [...$("digits").children].forEach((cell, i) => {
+    cell.textContent = v[i] || ""; cell.className = v[i] ? "filled" : i === v.length ? "next" : "";
+  });
+}
+async function scan() {            /* keeps looking until a lamp that can be paired turns up */
+  while (pairing) {
+    const r = await pywebview.api.scan().catch(e => ({ error: String(e) }));
+    lamps = r.lamps || [];
+    const free = lamps.filter(l => l.free);
+    if (free.length) {
+      $("pairTitle").textContent = free.length > 1 ? "Found your lamps" : "Found your lamp";
+      $("pairText").textContent = HOW;
+      $("choice").hidden = free.length < 2;
+      $("which").replaceChildren(...free.map(l => new Option(l.name, l.id)));
+      if (code().length === 8) pair(); else recall();
+      return;
+    }
+    $("pairTitle").textContent = "Looking for your lamp";
+    $("pairText").textContent = r.error || (lamps.length
+      ? "Your lamp is here, but it's paired with another PC or phone. Unpair it there first. On a PC, run DeskLamp.exe unpair."
+      : "Nothing yet. Check that the lamp is plugged in and on the same Wi-Fi as this PC. Still looking.");
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+function recall() {                /* fill in the code that worked for this lamp last time */
+  const known = lamps.find(l => l.id === chosen())?.code;
+  if (known && !code()) {
+    $("code").value = known; drawCode(); $("go").hidden = false; $("go").focus();
+    $("pairText").textContent = "Your code from last time is filled in. Just press Pair.";
+  }
+}
+$("which").onchange = () => { $("code").value = ""; $("go").hidden = true; $("pairText").textContent = HOW; drawCode(); recall(); };
+let working = false;
+async function pair() {
+  if (working || code().length < 8) return;
+  if (!chosen()) { $("pairText").textContent = "Got the code. Pairing starts when the lamp is found."; return; }
+  working = true; $("go").hidden = true; $("code").disabled = true; $("sticker").classList.add("working");
+  $("pairText").textContent = "Pairing. This takes a few seconds.";
+  const r = await pywebview.api.pair(code(), chosen()).catch(e => ({ error: String(e) }));
+  working = false; $("code").disabled = false; $("sticker").classList.remove("working");
+  if (!r.error) { $("code").value = ""; mode(false); refresh(); return; }
+  $("pairText").textContent = r.error;
+  $("code").value = ""; drawCode(); $("code").focus();
+  $("sticker").classList.remove("shake"); void $("sticker").offsetWidth; $("sticker").classList.add("shake");
+}
+$("code").oninput = () => { drawCode(); $("go").hidden = true; pair(); };
+$("pair").onsubmit = event => { event.preventDefault(); pair(); };
+
+addEventListener("visibilitychange", () => { if (!document.hidden && $("pair").hidden && window.pywebview?.api?.status) { refresh(); wake(); } });
+const relayout = () => { layout(); glide(); wake(); };
+addEventListener("resize", relayout);
+const sizes = new ResizeObserver(relayout); sizes.observe(document.querySelector("main")); sizes.observe($("controls"));
+layout(); show();
+const start = () => { loadModes(); refresh(); wake(); caption = ""; let beat = 0; setInterval(() => { beat++; if (!document.hidden && $("pair").hidden && (beat % 3 === 0 || locked() && !state.via)) refresh(); }, 2000);      /* sooner while the controls are locked */ };
+if (window.pywebview?.api?.status) start(); else addEventListener("pywebviewready", start, { once: true });
+</script>
+</body>
+</html>
