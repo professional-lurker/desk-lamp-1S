@@ -2,7 +2,9 @@
 
 Control a **Mi LED Desk Lamp 1S** from Windows. One file, no phone app, and no account for the main controls.
 
-<img src="docs/window.png" width="360" alt="Desk Lamp window showing the lamp, brightness, temperature and modes">
+![A 60-second tour: power, brightness, temperature, modes, timers, knob settings, Wi-Fi, connections and window shapes](docs/demo.webp)
+
+[Watch it in full quality](docs/demo.mp4) · [Download the app](../../releases/latest) · [See every feature](#every-feature)
 
 ## What it does
 - On and off, brightness (1–100%) and temperature (2,600–5,000 K), over your own Wi-Fi
@@ -12,6 +14,11 @@ Control a **Mi LED Desk Lamp 1S** from Windows. One file, no phone app, and no a
 - **Control from anywhere** (optional): use the lamp from a different network through Xiaomi's servers
 - **No Wi-Fi mode** (experimental): connect the lamp straight to the PC
 
+## Every feature
+![Overview of every feature, shown with the app's own controls](docs/overview.png)
+
+The pictures and the film show the real app with sample data.
+
 ## What you need
 - A lamp marked **MJTD01SYL** on its sticker. Other models are ignored.
 - 64-bit Windows 11. The main controls may work on Windows 10, but that is untested.
@@ -20,7 +27,7 @@ Control a **Mi LED Desk Lamp 1S** from Windows. One file, no phone app, and no a
 
 ## Start
 1. Download `DeskLamp.exe` from **Releases**. It isn't signed, so Windows may warn about an unknown publisher.
-   Compare its SHA-256 with the release page: `Get-FileHash DeskLamp.exe`
+   Compare its SHA-256 with `DeskLamp.exe.sha256` on the release page: `Get-FileHash DeskLamp.exe`
 2. Open it and type the HomeKit code.
 
 The lamp must not be paired with Apple Home or another PC. To free it from this app, run `DeskLamp.exe unpair`.
@@ -52,6 +59,11 @@ The lamp picture comes from the Blender model in `model`; `model\render.cmd` reb
 | `xiaomi.py` | Xiaomi's local protocol, sign-in, Control from anywhere |
 | `hotspot.py`, `wifi.py` | No Wi-Fi mode and nearby networks |
 | `vault.py` | Encrypted storage |
+
+## Make a release
+1. Set the version in `version.txt` and describe it in `CHANGELOG.md`.
+2. Push a tag such as `v1.0.0`. GitHub tests and builds the app, then makes a draft release with the exe, its checksum and the film.
+3. Check the draft on the Releases page and publish it.
 
 ## Licence
 [MIT](LICENSE). Bundled packages keep their own licences: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- 16 to 40 pixels: every edge sits on the pixel grid -->
+  <defs>
+    <linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5180"/><stop offset="1" stop-color="#1d2033"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2ae"/><stop offset="1" stop-color="#ff9f45"/></linearGradient>
+  </defs>
+  <rect width="16" height="16" rx="3.500" fill="url(#n)"/>
+  <path d="M7 4h6v1l1 7H6l1-7z" fill="url(#b)"/>
+  <path shape-rendering="crispEdges" d="M3 3h10v2H5v7h2v1H2v-1h1z" fill="#fff"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- 48 pixels and up -->
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5180"/><stop offset="1" stop-color="#1d2033"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0cc"/><stop offset=".5" stop-color="#ffcb7d"/><stop offset="1" stop-color="#ff9f45"/></linearGradient>
+    <linearGradient id="desk" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="248" y2="0"><stop offset="0" stop-color="#2b2c42"/><stop offset=".38" stop-color="#e58a3c"/><stop offset=".62" stop-color="#ffb765"/><stop offset="1" stop-color="#d97c34"/></linearGradient>
+    <linearGradient id="post" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c3c9de"/><stop offset=".7" stop-color="#fff"/></linearGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="56"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M0 0h256v256H0z" fill="url(#night)"/>
+    <path d="M104 82 212 72l26 128H86z" fill="url(#beam)"/>
+    <path d="M0 200h256v56H0z" fill="url(#desk)"/>
+    <path d="M62 86c-27-5-38 12-27 25 7 8 19 7 27 0" fill="none" stroke="#ff6a3d" stroke-width="7" stroke-linecap="round"/>
+    <path d="M60 80h20v122H60z" fill="url(#post)"/>
+    <rect x="34" y="193" width="72" height="18" rx="9" fill="#fff"/>
+    <path d="M52 80 214 65" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+  </g>
+</svg>
